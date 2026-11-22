@@ -32,6 +32,13 @@ export interface Organization {
   gstin: string | null;
   /** UPI ID (VPA) used for the payment QR on printed invoices. */
   upiId?: string | null;
+  paymentQrDocumentId?: number | null;
+  paymentQrDataUrl?: string | null;
+  accountHolderName?: string | null;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  ifscCode?: string | null;
+  paymentInstructions?: string | null;
   logoUrl: string | null;
   status: string;
   type: string | null;

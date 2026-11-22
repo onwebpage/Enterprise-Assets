@@ -31,6 +31,7 @@ interface Product {
   categoryName: string | null; unit: string; costPrice: string; sellingPrice: string;
   reorderPoint: number; reorderQty: number; status: string; notes: string | null;
 }
+const PRODUCT_UNITS = ["PCS", "KG", "Gram", "Litre", "ML", "Meter", "CM", "Box", "Dozen", "Pack", "Set", "Ton"];
 interface WarehouseRow {
   id: number; code: string; name: string; location: string | null; manager: string | null;
   capacity: number; status: string; notes: string | null;
@@ -65,7 +66,7 @@ const selectClass = "h-9 w-full rounded-md border border-white/[0.1] bg-[#0b1020
 function blankFor(entity: Entity): FormState {
   if (entity === "customers") return { name: "", email: "", phone: "", taxId: "", currency: "INR", creditLimit: "0", status: "active", city: "", country: "", address: "", notes: "" };
   if (entity === "vendors") return { name: "", email: "", phone: "", taxId: "", currency: "INR", paymentTerms: "Net 30", status: "active", city: "", country: "", address: "", notes: "" };
-  if (entity === "products") return { sku: "", name: "", categoryId: "", unit: "each", costPrice: "0", sellingPrice: "0", reorderPoint: "0", reorderQty: "0", status: "active", description: "", notes: "" };
+  if (entity === "products") return { sku: "", name: "", categoryId: "", unit: "PCS", costPrice: "0", sellingPrice: "0", reorderPoint: "0", reorderQty: "0", status: "active", description: "", notes: "" };
   if (entity === "warehouses") return { code: "", name: "", location: "", manager: "", capacity: "0", status: "active", notes: "" };
   return { name: "", description: "" };
 }
@@ -137,6 +138,27 @@ export default function MasterData() {
     queryFn: () => api.get<ApiResponse<{ canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean }>>("/master-data/my-permissions"),
   });
   const permissions = permissionsQuery.data?.data ?? { canView: false, canCreate: false, canEdit: false, canDelete: false };
+  const [creatingUnit, setCreatingUnit] = useState(false);
+  const unitsQuery = useQuery({
+    queryKey: ["master-data", "units"],
+    queryFn: () => api.get<ApiResponse<string[]>>("/master-data/units"),
+    enabled: permissions.canView,
+    staleTime: 60_000,
+  });
+  const createProductUnit = async (name: string) => {
+    setCreatingUnit(true);
+    try {
+      const response = await api.post<ApiResponse<string>>("/master-data/units", { name });
+      await queryClient.invalidateQueries({ queryKey: ["master-data", "units"] });
+      setField("unit", response.data);
+      toast({ title: "Custom unit added", description: `${response.data} is now available for products.` });
+    } catch (error) {
+      toast({ title: "Could not add custom unit", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+      throw error;
+    } finally {
+      setCreatingUnit(false);
+    }
+  };
 
   const { data: summaryData, isLoading: summaryLoading } = useQuery({
     queryKey: ["master-data", "summary"],
@@ -170,7 +192,7 @@ export default function MasterData() {
       } else if (entity === "vendors") {
         payload = { name: form.name.trim(), email: cleanOptional(form.email), phone: cleanOptional(form.phone), taxId: cleanOptional(form.taxId), currency: form.currency.trim().toUpperCase() || "INR", paymentTerms: cleanOptional(form.paymentTerms), status: form.status, city: cleanOptional(form.city), country: cleanOptional(form.country), address: cleanOptional(form.address), notes: cleanOptional(form.notes) };
       } else if (entity === "products") {
-        payload = { sku: form.sku.trim().toUpperCase(), name: form.name.trim(), categoryId: form.categoryId ? Number(form.categoryId) : null, unit: form.unit.trim() || "each", costPrice: form.costPrice || "0", sellingPrice: form.sellingPrice || "0", reorderPoint: Number(form.reorderPoint) || 0, reorderQty: Number(form.reorderQty) || 0, status: form.status, description: cleanOptional(form.description), notes: cleanOptional(form.notes) };
+        payload = { sku: form.sku.trim().toUpperCase(), name: form.name.trim(), categoryId: form.categoryId ? Number(form.categoryId) : null, unit: form.unit.trim() || "PCS", costPrice: form.costPrice || "0", sellingPrice: form.sellingPrice || "0", reorderPoint: Number(form.reorderPoint) || 0, reorderQty: Number(form.reorderQty) || 0, status: form.status, description: cleanOptional(form.description), notes: cleanOptional(form.notes) };
       } else if (entity === "warehouses") {
         payload = { code: form.code.trim().toUpperCase(), name: form.name.trim(), location: cleanOptional(form.location), manager: cleanOptional(form.manager), capacity: Number(form.capacity) || 0, status: form.status, notes: cleanOptional(form.notes) };
       } else {
@@ -280,7 +302,7 @@ export default function MasterData() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="border-white/[0.1] bg-[#0b1020] text-white sm:max-w-2xl">
           <DialogHeader><DialogTitle>{editing ? `Edit ${meta.singular}` : `Add ${meta.singular}`}</DialogTitle><DialogDescription className="text-white/40">Changes are saved to the canonical master record used by connected modules.</DialogDescription></DialogHeader>
-           <MasterForm entity={entity} form={form} setField={(key, value) => { setFormError(""); setField(key, value); }} categories={(listQueries.categories.data?.data ?? []) as Category[]} />
+           <MasterForm entity={entity} form={form} setField={(key, value) => { setFormError(""); setField(key, value); }} categories={(listQueries.categories.data?.data ?? []) as Category[]} units={[...new Set([...PRODUCT_UNITS, ...(unitsQuery.data?.data ?? []), ...(form.unit ? [form.unit] : [])])]} canCreateUnit={permissions.canCreate} onCreateUnit={createProductUnit} isCreatingUnit={creatingUnit} />
            {formError && <p className="text-sm text-red-300">{formError}</p>}
            <DialogFooter><Button variant="outline" onClick={() => { setFormError(""); setDialogOpen(false); }} className="border-white/[0.1] bg-transparent text-white/70">Cancel</Button><Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="bg-[#2563EB] hover:bg-[#1d4ed8]">{saveMutation.isPending ? "Saving..." : editing ? "Save changes" : "Create record"}</Button></DialogFooter>
         </DialogContent>
@@ -304,13 +326,14 @@ function MasterTableRow({ entity, row, canEdit, canDelete, onEdit, onDelete }: {
   return <tr className="border-b border-white/[0.04] hover:bg-white/[0.02]"><td className={`${cell} font-medium text-white/85`}>{item.name}</td><td className={cell}>{item.description || "—"}</td><td className={cell}>{new Date((item as unknown as { createdAt?: string }).createdAt ?? Date.now()).toLocaleDateString()}</td>{actions}</tr>;
 }
 
-function MasterForm({ entity, form, setField, categories }: { entity: Entity; form: FormState; setField: (key: string, value: string) => void; categories: Category[] }) {
+function MasterForm({ entity, form, setField, categories, units, canCreateUnit, onCreateUnit, isCreatingUnit }: { entity: Entity; form: FormState; setField: (key: string, value: string) => void; categories: Category[]; units: string[]; canCreateUnit: boolean; onCreateUnit: (name: string) => Promise<void>; isCreatingUnit: boolean }) {
+  const [unitDraft, setUnitDraft] = useState("");
   const field = (key: string, label: string, type = "text", placeholder?: string) => <div><Label className="text-xs text-white/55">{label}</Label><Input type={type} value={form[key] ?? ""} onChange={(e) => setField(key, e.target.value)} placeholder={placeholder} className={`mt-1 ${inputClass}`} /></div>;
   const select = (key: string, label: string, options: string[]) => <div><Label className="text-xs text-white/55">{label}</Label><select value={form[key] ?? ""} onChange={(e) => setField(key, e.target.value)} className={`${selectClass} mt-1`}>{options.map((option) => <option key={option} value={option}>{option.replace("_", " ")}</option>)}</select></div>;
   const area = (key: string, label: string, placeholder?: string) => <div className="md:col-span-2"><Label className="text-xs text-white/55">{label}</Label><Textarea value={form[key] ?? ""} onChange={(e) => setField(key, e.target.value)} placeholder={placeholder} className={`mt-1 min-h-20 ${inputClass}`} /></div>;
   if (entity === "customers") return <div className="grid gap-4 md:grid-cols-2">{field("name", "Customer name *", "text", "Acme Corporation")}{field("email", "Email", "email", "billing@acme.com")}{field("phone", "Phone", "text", "+91 22 0000 0000")}{field("taxId", "Tax ID / GSTIN", "text", "27ABCDE1234F1Z5")}{field("currency", "Currency", "text", "INR")}{field("creditLimit", "Credit limit", "number", "0")}{select("status", "Status", ["active", "inactive", "blocked"])}{field("city", "City", "text", "Mumbai")}{field("country", "Country", "text", "India")}{area("address", "Address")}{area("notes", "Notes")}</div>;
   if (entity === "vendors") return <div className="grid gap-4 md:grid-cols-2">{field("name", "Vendor name *", "text", "Vertex Supply Co.")}{field("email", "Email", "email", "accounts@vendor.com")}{field("phone", "Phone", "text", "+91 22 0000 0000")}{field("taxId", "Tax ID / GSTIN", "text", "27ABCDE1234F1Z5")}{field("currency", "Currency", "text", "INR")}{field("paymentTerms", "Payment terms", "text", "Net 30")}{select("status", "Status", ["active", "inactive", "blocked"])}{field("city", "City", "text", "Pune")}{field("country", "Country", "text", "India")}{area("address", "Address")}{area("notes", "Notes")}</div>;
-  if (entity === "products") return <div className="grid gap-4 md:grid-cols-2">{field("sku", "SKU *", "text", "SKU-1001")}{field("name", "Product name *", "text", "Industrial sensor")}{<div><Label className="text-xs text-white/55">Category</Label><select value={form.categoryId} onChange={(e) => setField("categoryId", e.target.value)} className={`${selectClass} mt-1`}><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>}{field("unit", "Unit", "text", "each")}{field("costPrice", "Cost price", "number", "0.00")}{field("sellingPrice", "Selling price", "number", "0.00")}{field("reorderPoint", "Reorder point", "number", "0")}{field("reorderQty", "Reorder quantity", "number", "0")}{select("status", "Status", ["active", "inactive", "discontinued"])}{area("description", "Description")}{area("notes", "Notes")}</div>;
+  if (entity === "products") return <div className="grid gap-4 md:grid-cols-2">{field("sku", "SKU *", "text", "SKU-1001")}{field("name", "Product name *", "text", "Industrial sensor")}{<div><Label className="text-xs text-white/55">Category</Label><select value={form.categoryId} onChange={(e) => setField("categoryId", e.target.value)} className={`${selectClass} mt-1`}><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>}<div><Label className="text-xs text-white/55">Unit of measure *</Label><select value={form.unit || "PCS"} onChange={(e) => setField("unit", e.target.value)} className={`${selectClass} mt-1`} required>{units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select>{canCreateUnit && <div className="mt-2 flex gap-2"><Input value={unitDraft} onChange={(e) => setUnitDraft(e.target.value)} placeholder="Add custom unit" maxLength={30} className={inputClass} /><Button type="button" size="sm" disabled={isCreatingUnit || !unitDraft.trim()} onClick={() => void onCreateUnit(unitDraft.trim()).then(() => setUnitDraft("")).catch(() => undefined)} className="shrink-0 bg-white/[0.08] text-white hover:bg-white/[0.12]">{isCreatingUnit ? "Adding…" : "Add unit"}</Button></div>}</div>{field("costPrice", "Cost price", "number", "0.00")}{field("sellingPrice", "Selling price", "number", "0.00")}{field("reorderPoint", "Reorder point", "number", "0")}{field("reorderQty", "Reorder quantity", "number", "0")}{select("status", "Status", ["active", "inactive", "discontinued"])}{area("description", "Description")}{area("notes", "Notes")}</div>;
   if (entity === "warehouses") return <div className="grid gap-4 md:grid-cols-2">{field("code", "Warehouse code *", "text", "WH-01")}{field("name", "Warehouse name *", "text", "Mumbai Distribution Center")}{field("location", "Location", "text", "Bhiwandi, Maharashtra")}{field("manager", "Manager", "text", "Priya Shah")}{field("capacity", "Capacity (units)", "number", "0")}{select("status", "Status", ["active", "inactive", "maintenance"])}{area("notes", "Notes")}</div>;
   return <div className="grid gap-4">{field("name", "Category name *", "text", "Electronics")}{area("description", "Description", "What this category contains")}</div>;
 }

@@ -7,7 +7,7 @@ import { Router } from "express";
 import { eq, and, ilike, or, sql, desc, inArray } from "drizzle-orm";
 import {
   db, permissions, roles,
-  arCustomers, arInvoices, arInvoiceLines, arPayments, arCustomerShippingAddresses,
+  arCustomers, arInvoices, arInvoiceLines, arPayments, arCustomerShippingAddresses, invProducts,
   organizations,
 } from "@workspace/db";
 import {
@@ -126,6 +126,24 @@ router.get("/my-permissions", async (req: AuthRequest, res) => {
 });
 
 // ── Summary ───────────────────────────────────────────────────────────────────
+
+// Product picker data for invoice editors. Kept inside AR permissions so invoice
+// users do not also need inventory administration access merely to add a SKU.
+router.get("/products", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  try {
+    const orgId = req.user!.orgId!;
+    const search = String(req.query.search ?? "").trim();
+    const filters = [eq(invProducts.orgId, orgId), eq(invProducts.status, "active")];
+    if (search) filters.push(or(ilike(invProducts.sku, `%${search}%`), ilike(invProducts.name, `%${search}%`))!);
+    const products = await db.select({
+      id: invProducts.id, sku: invProducts.sku, name: invProducts.name,
+      unit: invProducts.unit, sellingPrice: invProducts.sellingPrice,
+    }).from(invProducts).where(and(...filters)).orderBy(invProducts.name).limit(100);
+    res.json({ success: true, data: products });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to fetch invoice products" });
+  }
+});
 
 router.get("/summary", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
   try {
@@ -519,6 +537,7 @@ router.post("/invoices", requirePermission(MODULE, "create"), async (req: AuthRe
       const price = parseFloat(l.unitPrice ?? "0");
       return {
         invoiceId: invoice.id, description: l.description,
+        unit: l.unit ?? null,
         quantity: qty.toString(), unitPrice: price.toFixed(2), amount: (qty * price).toFixed(2),
         sequence: l.sequence ?? i,
       };
@@ -594,7 +613,7 @@ router.put("/invoices/:id", requirePermission(MODULE, "edit"), async (req: AuthR
       const linesData = data.lines.map((l, i) => {
         const qty   = parseFloat(l.quantity ?? "1");
         const price = parseFloat(l.unitPrice ?? "0");
-        return { invoiceId: id, description: l.description, quantity: qty.toString(), unitPrice: price.toFixed(2), amount: (qty * price).toFixed(2), sequence: l.sequence ?? i };
+        return { invoiceId: id, description: l.description, unit: l.unit ?? null, quantity: qty.toString(), unitPrice: price.toFixed(2), amount: (qty * price).toFixed(2), sequence: l.sequence ?? i };
       });
       await db.insert(arInvoiceLines).values(linesData);
     }

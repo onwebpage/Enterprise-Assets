@@ -64,6 +64,7 @@ export interface ARInvoiceLine {
   invoiceId: number;
   description: string;
   quantity: string;
+  unit: string | null;
   unitPrice: string;
   amount: string;
   sequence: number;
@@ -149,6 +150,7 @@ export interface ARCustomerFormValues {
 export interface ARInvoiceLineFormValues {
   description: string;
   quantity: string;
+  unit?: string | null;
   unitPrice: string;
   sequence?: number;
 }

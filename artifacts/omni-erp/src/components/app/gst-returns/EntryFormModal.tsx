@@ -13,6 +13,10 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   rcm:         'RCM — Reverse Charge',
   nil_exempt:  'Nil / Exempt / Non-GST',
   other:       'Other',
+  credit_note: 'Credit Note',
+  debit_note:  'Debit Note',
+  amendment_b2b: 'Amended B2B Invoice',
+  amendment_b2c: 'Amended B2C Invoice',
 };
 
 interface Props {
@@ -51,11 +55,15 @@ const BLANK = {
   uqc: '',
   quantity: '1',
   taxRate: '',
+  cessRate: '0',
   taxableValue: '',
   cgstAmount: '',
   sgstAmount: '',
   igstAmount: '',
   cessAmount: '',
+  originalInvoiceNumber: '',
+  originalInvoiceDate: '',
+  originalPeriod: '',
   notes: '',
 };
 
@@ -85,11 +93,15 @@ export default function EntryFormModal({ open, returnId, returnType, onClose, on
       uqc: form.uqc || null,
       quantity: form.quantity || null,
       taxRate: form.taxRate || null,
+      cessRate: form.cessRate || '0',
       taxableValue:   form.taxableValue   || '0',
       cgstAmount:     form.cgstAmount     || '0',
       sgstAmount:     form.sgstAmount     || '0',
       igstAmount:     form.igstAmount     || '0',
       cessAmount:     form.cessAmount     || '0',
+      originalInvoiceNumber: form.originalInvoiceNumber || null,
+      originalInvoiceDate: form.originalInvoiceDate || null,
+      originalPeriod: form.originalPeriod || null,
       notes:          form.notes          || null,
     });
   }
@@ -152,6 +164,23 @@ export default function EntryFormModal({ open, returnId, returnType, onClose, on
             </div>
           </div>
 
+          {['credit_note', 'debit_note', 'amendment_b2b', 'amendment_b2c'].includes(form.entryType) && (
+            <div>
+              <p className="text-[10px] font-semibold text-white/30 uppercase tracking-widest mb-3">Original document reference</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Original invoice number" required={form.entryType.startsWith('amendment')}>
+                  <Input value={form.originalInvoiceNumber} onChange={(e) => set('originalInvoiceNumber', e.target.value)} placeholder="Original invoice number" className={inputCls} />
+                </Field>
+                <Field label="Original invoice date" required={form.entryType.startsWith('amendment')}>
+                  <Input type="date" value={form.originalInvoiceDate} onChange={(e) => set('originalInvoiceDate', e.target.value)} className={inputCls} />
+                </Field>
+                <Field label="Original return period" required={form.entryType.startsWith('amendment')}>
+                  <Input type="month" value={form.originalPeriod} onChange={(e) => set('originalPeriod', e.target.value)} className={inputCls} />
+                </Field>
+              </div>
+            </div>
+          )}
+
           {/* Party details */}
           <div>
             <p className="text-[10px] font-semibold text-white/30 uppercase tracking-widest mb-3">Party Details</p>
@@ -181,6 +210,7 @@ export default function EntryFormModal({ open, returnId, returnType, onClose, on
               <Field label="UQC" required><Input value={form.uqc} onChange={(e) => set('uqc', e.target.value.toUpperCase())} placeholder="OTH / NOS / KGS" className={inputCls} /></Field>
               <Field label="Quantity" required><Input type="number" min="0.0001" step="0.0001" value={form.quantity} onChange={(e) => set('quantity', e.target.value)} className={inputCls} /></Field>
               <Field label="GST Rate (%)" required><Input type="number" min="0" step="0.01" value={form.taxRate} onChange={(e) => set('taxRate', e.target.value)} placeholder="18" className={inputCls} /></Field>
+              <Field label="Cess Rate (%)"><Input type="number" min="0" step="0.01" value={form.cessRate} onChange={(e) => set('cessRate', e.target.value)} placeholder="0" className={inputCls} /></Field>
             </div>
           </div>
 

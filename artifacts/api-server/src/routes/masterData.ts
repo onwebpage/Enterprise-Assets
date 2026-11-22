@@ -12,17 +12,19 @@ import {
   auditLogs,
   arCustomers, arInvoices,
   apVendors, apBills,
-  invCategories, invProducts, invWarehouses, invStockLevels, invMovements, invTransfers, invTransferLines,
+  invCategories, invProducts, invCustomUnits, invWarehouses, invStockLevels, invMovements, invTransfers, invTransferLines,
 } from "@workspace/db";
 import {
   AR_CUSTOMER_STATUSES,
   AP_VENDOR_STATUSES,
   INV_PRODUCT_STATUSES,
+  INV_PRODUCT_UNITS,
   INV_WAREHOUSE_STATUSES,
   insertARCustomerSchema, updateARCustomerSchema,
   insertAPVendorSchema, updateAPVendorSchema,
   insertInvCategorySchema, updateInvCategorySchema,
   insertInvProductSchema, updateInvProductSchema,
+  insertInvCustomUnitSchema,
   insertInvWarehouseSchema, updateInvWarehouseSchema,
 } from "@workspace/db/schema";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
@@ -48,6 +50,13 @@ function requiredOrgId(req: AuthRequest): number {
   const orgId = req.user?.orgId;
   if (!orgId) throw new Error("Authenticated user is not assigned to an organization");
   return orgId;
+}
+
+async function isRegisteredProductUnit(orgId: number, unit: string): Promise<boolean> {
+  if (INV_PRODUCT_UNITS.some((known) => known.toLowerCase() === unit.toLowerCase())) return true;
+  const [custom] = await db.select({ id: invCustomUnits.id }).from(invCustomUnits)
+    .where(and(eq(invCustomUnits.orgId, orgId), sql`lower(${invCustomUnits.name}) = lower(${unit})`)).limit(1);
+  return !!custom;
 }
 
 function branchWarehouseScope(req: AuthRequest) {
@@ -366,6 +375,37 @@ router.delete("/categories/:id", requirePermission(MODULE, "delete"), async (req
 
 // ── Products ──────────────────────────────────────────────────────────────────
 
+router.get("/units", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  try {
+    const custom = await db.select().from(invCustomUnits)
+      .where(eq(invCustomUnits.orgId, requiredOrgId(req))).orderBy(invCustomUnits.name);
+    res.json({ success: true, data: [...INV_PRODUCT_UNITS, ...custom.map((unit) => unit.name)] });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to fetch product units" });
+  }
+});
+
+router.post("/units", requirePermission(MODULE, "create"), async (req: AuthRequest, res) => {
+  const parsed = insertInvCustomUnitSchema.safeParse(req.body);
+  if (!parsed.success) { validationError(res, parsed.error.issues); return; }
+  try {
+    const orgId = requiredOrgId(req);
+    const name = parsed.data.name;
+    if (INV_PRODUCT_UNITS.some((unit) => unit.toLowerCase() === name.toLowerCase())) {
+      res.status(409).json({ success: false, error: `"${name}" is already a predefined unit` });
+      return;
+    }
+    const [duplicate] = await db.select({ id: invCustomUnits.id }).from(invCustomUnits)
+      .where(and(eq(invCustomUnits.orgId, orgId), sql`lower(${invCustomUnits.name}) = lower(${name})`)).limit(1);
+    if (duplicate) { res.status(409).json({ success: false, error: `Unit "${name}" already exists` }); return; }
+    const [created] = await db.insert(invCustomUnits).values({ orgId, name, createdBy: req.user!.userId }).returning();
+    await recordAudit(req, "CREATE", "product unit", created.id, created.name, undefined, created);
+    res.status(201).json({ success: true, data: created.name });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to create product unit" });
+  }
+});
+
 router.get("/products", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
   try {
     const search = String(req.query.search ?? "").trim();
@@ -406,6 +446,10 @@ router.post("/products", requirePermission(MODULE, "create"), async (req: AuthRe
   if (!parsed.success) { validationError(res, parsed.error.issues); return; }
   try {
     const orgId = requiredOrgId(req);
+    if (!(await isRegisteredProductUnit(orgId, parsed.data.unit))) {
+      res.status(422).json({ success: false, error: "Select a predefined or registered custom unit of measure" });
+      return;
+    }
     const [duplicate] = await db.select({ id: invProducts.id }).from(invProducts)
       .where(and(eq(invProducts.orgId, orgId), sql`lower(${invProducts.sku}) = lower(${parsed.data.sku})`)).limit(1);
     if (duplicate) { res.status(409).json({ success: false, error: `SKU "${parsed.data.sku}" already exists` }); return; }
@@ -435,6 +479,10 @@ router.put("/products/:id", requirePermission(MODULE, "edit"), async (req: AuthR
     const [existing] = await db.select().from(invProducts)
       .where(and(eq(invProducts.id, id), eq(invProducts.orgId, orgId))).limit(1);
     if (!existing) { res.status(404).json({ success: false, error: "Product not found" }); return; }
+    if (parsed.data.unit && parsed.data.unit !== existing.unit && !(await isRegisteredProductUnit(orgId, parsed.data.unit))) {
+      res.status(422).json({ success: false, error: "Select a predefined or registered custom unit of measure" });
+      return;
+    }
     if (parsed.data.sku) {
       const [duplicate] = await db.select({ id: invProducts.id }).from(invProducts)
         .where(and(eq(invProducts.orgId, orgId), sql`lower(${invProducts.sku}) = lower(${parsed.data.sku})`, sql`${invProducts.id} <> ${id}`)).limit(1);

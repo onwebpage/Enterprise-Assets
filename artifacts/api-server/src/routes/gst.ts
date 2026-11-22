@@ -7,11 +7,14 @@
  * All routes require authentication + "GST & Tax" module permission.
  */
 import { Router } from "express";
-import { eq, and, ilike, or, sql, desc } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { eq, and, ilike, or, sql, desc, gte, lt, inArray } from "drizzle-orm";
 import {
-  db, permissions, roles,
-  taxRates, gstReturns, gstReturnEntries, tdsEntries, taxPayments,
+  db, permissions, roles, auditLogs,
+  taxRates, gstReturns, gstReturnEntries, gstReturnGenerations, gstPortalIntegrations, gstPortalOperations, tdsEntries, taxPayments,
   organizations,
+  einvInvoices, einvInvoiceLines, einvBuyers, purchaseInvoices,
+  arInvoices,
 } from "@workspace/db";
 import {
   insertTaxRateSchema, updateTaxRateSchema,
@@ -23,11 +26,25 @@ import {
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
 import { resolveRoleModulePermissions } from "../lib/rbac";
+import { buildGstr1, buildGstr3b, gstr1ApiVersionForPeriod, GSTN_GSTR3B_API_VERSION, gstnSchemaStatus, validateGstnRequestSchema, type GstExportInvoice, type GstManualReturnEntry } from "../lib/gstReturnExport";
+import { encryptIntegrationSecret } from "../lib/integrationSecrets";
+import { GST_PORTAL_ADAPTER_AVAILABLE, GST_PORTAL_UNAVAILABLE_MESSAGE, validateProviderCredentialBundle } from "../lib/gstPortalIntegration";
 
 const router = Router();
 router.use(requireAuth);
 
 const MODULE = "GST & Tax";
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+function gstPortalAuditValues(req: AuthRequest, action: string, description: string, status = "success") {
+  return {
+    orgId: req.user!.orgId!, userId: req.user!.userId, userEmail: req.user!.email,
+    userName: req.user!.email, module: "GST Portal Integration", action,
+    entityType: "gst_portal_integration", description,
+    ipAddress: req.headers["x-forwarded-for"] as string ?? req.socket.remoteAddress ?? null,
+    status,
+  };
+}
 
 // ── My Permissions ────────────────────────────────────────────────────────────
 
@@ -307,6 +324,282 @@ router.delete("/tax-rates/:id", requirePermission(MODULE, "delete"), async (req:
 // GST RETURNS
 // ══════════════════════════════════════════════════════════════════════════════
 
+// Provider configuration is stored per organization, but this deployment has no
+// authorized GSTN/GSP submission adapter. Saving credentials never marks it connected.
+router.get("/portal-integration", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  try {
+    const orgId = req.user!.orgId!;
+    const [[organization], [integration]] = await Promise.all([
+      db.select({ gstin: organizations.gstin }).from(organizations).where(eq(organizations.id, orgId)).limit(1),
+      db.select({ gstin: gstPortalIntegrations.gstin, providerName: gstPortalIntegrations.providerName, updatedAt: gstPortalIntegrations.updatedAt })
+        .from(gstPortalIntegrations).where(eq(gstPortalIntegrations.orgId, orgId)).limit(1),
+    ]);
+    res.json({ success: true, data: {
+      gstin: organization?.gstin ?? null,
+      configured: Boolean(integration),
+      credentialGstinMatchesOrganization: integration?.gstin === organization?.gstin?.trim().toUpperCase(),
+      providerName: integration?.providerName ?? null,
+      hasCredentials: Boolean(integration),
+      configuredAt: integration?.updatedAt ?? null,
+      connectionStatus: integration && GST_PORTAL_ADAPTER_AVAILABLE ? "configured" : "not_connected",
+      adapterAvailable: GST_PORTAL_ADAPTER_AVAILABLE,
+      message: integration && integration.gstin !== organization?.gstin?.trim().toUpperCase()
+        ? "The organization's GSTIN changed after these credentials were saved. Replace the provider credentials for the current GSTIN. No provider connection is available in this deployment."
+        : "No authorized GSTN/GSP provider adapter is configured in this deployment. Credentials cannot be tested and no uploads can be sent.",
+    } });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to load GST portal integration settings." });
+  }
+});
+
+router.put("/portal-integration", requirePermission(MODULE, "edit"), async (req: AuthRequest, res) => {
+  const parsed = validateProviderCredentialBundle(req.body?.providerName, req.body?.credentialsJson);
+  if (!parsed.success) { res.status(422).json({ success: false, error: parsed.error }); return; }
+  const { providerName, credentialBundle } = parsed;
+  try {
+    const orgId = req.user!.orgId!;
+    const [organization] = await db.select({ gstin: organizations.gstin }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
+    const gstin = organization?.gstin?.trim().toUpperCase() ?? "";
+    if (!GSTIN_PATTERN.test(gstin)) {
+      res.status(422).json({ success: false, error: "Set a valid organization GSTIN in Organization Settings before configuring the provider." });
+      return;
+    }
+    const encryptedBundle = encryptIntegrationSecret(JSON.stringify(credentialBundle));
+    const [existing] = await db.select({ id: gstPortalIntegrations.id }).from(gstPortalIntegrations).where(eq(gstPortalIntegrations.orgId, orgId)).limit(1);
+    const timestamp = new Date();
+    const responseData = await db.transaction(async (tx) => {
+      const [saved] = existing
+        ? await tx.update(gstPortalIntegrations).set({ gstin, providerName, credentialsEncrypted: encryptedBundle, updatedAt: timestamp })
+          .where(eq(gstPortalIntegrations.orgId, orgId)).returning({ updatedAt: gstPortalIntegrations.updatedAt })
+        : await tx.insert(gstPortalIntegrations).values({ orgId, gstin, providerName, credentialsEncrypted: encryptedBundle, createdBy: req.user!.userId })
+          .returning({ updatedAt: gstPortalIntegrations.updatedAt });
+      await tx.insert(auditLogs).values(gstPortalAuditValues(req, "CONFIGURE", `Saved encrypted GST provider credentials for ${gstin}; provider connection remains unverified.`));
+      return { configured: true, providerName, gstin, hasCredentials: true, connectionStatus: GST_PORTAL_ADAPTER_AVAILABLE ? "configured" : "not_connected", adapterAvailable: GST_PORTAL_ADAPTER_AVAILABLE, updatedAt: saved.updatedAt };
+    });
+    res.json({ success: true, data: responseData });
+  } catch {
+    res.status(503).json({ success: false, error: process.env.INTEGRATION_ENCRYPTION_KEY ? "Unable to securely save GST provider configuration." : "Secure credential storage is unavailable because INTEGRATION_ENCRYPTION_KEY is not configured." });
+  }
+});
+
+router.delete("/portal-integration", requirePermission(MODULE, "edit"), async (req: AuthRequest, res) => {
+  try {
+    const orgId = req.user!.orgId!;
+    const [existing] = await db.select({ id: gstPortalIntegrations.id }).from(gstPortalIntegrations).where(eq(gstPortalIntegrations.orgId, orgId)).limit(1);
+    if (!existing) { res.json({ success: true, data: { configured: false } }); return; }
+    await db.transaction(async (tx) => {
+      await tx.delete(gstPortalIntegrations).where(and(eq(gstPortalIntegrations.orgId, orgId), eq(gstPortalIntegrations.id, existing.id)));
+      await tx.insert(auditLogs).values(gstPortalAuditValues(req, "REMOVE", "Removed stored GST provider credentials."));
+    });
+    res.json({ success: true, data: { configured: false } });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to remove GST provider configuration." });
+  }
+});
+
+router.get("/portal-operations", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  try {
+    const rows = await db.select({
+      id: gstPortalOperations.id, generationId: gstPortalOperations.generationId,
+      returnType: gstPortalOperations.returnType, period: gstPortalOperations.period, gstin: gstPortalOperations.gstin,
+      status: gstPortalOperations.status, providerReferenceId: gstPortalOperations.providerReferenceId,
+      providerMessage: gstPortalOperations.providerMessage, createdAt: gstPortalOperations.createdAt, updatedAt: gstPortalOperations.updatedAt,
+    }).from(gstPortalOperations).where(eq(gstPortalOperations.orgId, req.user!.orgId!))
+      .orderBy(desc(gstPortalOperations.createdAt)).limit(50);
+    res.json({ success: true, data: rows });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to load GST portal upload history." });
+  }
+});
+
+router.post("/exports/:id/upload", requirePermission(MODULE, "create"), async (req: AuthRequest, res) => {
+  const generationId = Number.parseInt(req.params.id as string, 10);
+  if (!Number.isInteger(generationId) || generationId < 1 || req.body?.confirmed !== true) {
+    res.status(422).json({ success: false, error: "A valid generated return and explicit upload confirmation are required." });
+    return;
+  }
+  try {
+    const orgId = req.user!.orgId!;
+    const [generation] = await db.select().from(gstReturnGenerations).where(and(
+      eq(gstReturnGenerations.id, generationId), eq(gstReturnGenerations.orgId, orgId),
+    )).limit(1);
+    if (!generation) { res.status(404).json({ success: false, error: "Generated GST return not found." }); return; }
+    const schemaErrors = validateGstnRequestSchema(generation.returnType as "gstr1" | "gstr3b", generation.schemaVersion, generation.payload);
+    const [organization] = await db.select({ gstin: organizations.gstin }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
+    if (schemaErrors.length || organization?.gstin?.trim().toUpperCase() !== generation.gstin) {
+      res.status(422).json({ success: false, error: "The stored return no longer passes current pre-upload checks. Generate and validate a new return before upload.", validation: schemaErrors });
+      return;
+    }
+    const [activeOperation] = await db.select({ id: gstPortalOperations.id }).from(gstPortalOperations).where(and(
+      eq(gstPortalOperations.orgId, orgId), eq(gstPortalOperations.generationId, generationId),
+      sql`${gstPortalOperations.status} in ('pending', 'processing', 'verification_required', 'uploaded', 'filed')`,
+    )).limit(1);
+    if (activeOperation) { res.status(409).json({ success: false, error: "This generated return already has an active or completed portal operation. Refresh its status before retrying." }); return; }
+    const requestDigest = createHash("sha256").update(JSON.stringify(generation.payload)).digest("hex");
+    const providerMessage = GST_PORTAL_UNAVAILABLE_MESSAGE;
+    const operation = await db.transaction(async (tx) => {
+      const [attempt] = await tx.insert(gstPortalOperations).values({
+        orgId, generationId, returnType: generation.returnType, period: generation.period, gstin: generation.gstin,
+        status: "failed", providerMessage, requestDigest, attemptedBy: req.user!.userId,
+      }).returning({ id: gstPortalOperations.id, status: gstPortalOperations.status, providerMessage: gstPortalOperations.providerMessage, createdAt: gstPortalOperations.createdAt });
+      await tx.insert(auditLogs).values(gstPortalAuditValues(req, "UPLOAD_BLOCKED", `${generation.returnType.toUpperCase()} ${generation.period} upload request blocked before network access; no provider adapter is configured.`, "failed"));
+      return attempt;
+    });
+    res.status(503).json({ success: false, data: { operation, externalRequestSent: false }, error: providerMessage });
+  } catch {
+    res.status(500).json({ success: false, error: "Failed to record GST portal upload attempt." });
+  }
+});
+
+// Prepare a GSTN Taxpayer API Save payload. This is an export only; it does not call GSTN.
+router.post("/exports/generate", requirePermission(MODULE, "create"), async (req: AuthRequest, res) => {
+  const returnType = req.body?.returnType;
+  const period = req.body?.period;
+  if (!["gstr1", "gstr3b"].includes(returnType) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period ?? "")) {
+    res.status(422).json({ success: false, error: "Choose GSTR-1 or GSTR-3B and a valid YYYY-MM return period." });
+    return;
+  }
+  if (period > new Date().toISOString().slice(0, 7)) {
+    res.status(422).json({ success: false, error: "A return cannot be generated for a future period." });
+    return;
+  }
+  try {
+    const orgId = req.user!.orgId!;
+    const [organization] = await db.select({ gstin: organizations.gstin }).from(organizations).where(eq(organizations.id, orgId)).limit(1);
+    const start = `${period}-01`;
+    const [year, month] = period.split("-").map(Number);
+    const end = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    const sourceRows = await db.select({
+      id: einvInvoices.id, invoiceNumber: einvInvoices.invoiceNumber, invoiceType: einvInvoices.invoiceType,
+      supplyType: einvInvoices.supplyType, issueDate: einvInvoices.issueDate, placeOfSupply: einvInvoices.placeOfSupply,
+      totalTaxable: einvInvoices.totalTaxable, cgstAmount: einvInvoices.cgstAmount, sgstAmount: einvInvoices.sgstAmount,
+      igstAmount: einvInvoices.igstAmount, cessAmount: einvInvoices.cessAmount, totalAmount: einvInvoices.totalAmount,
+      status: einvInvoices.status, buyerGstin: einvBuyers.gstin,
+    }).from(einvInvoices).leftJoin(einvBuyers, eq(einvInvoices.buyerId, einvBuyers.id)).where(and(
+      eq(einvInvoices.orgId, orgId), gte(einvInvoices.issueDate, start), lt(einvInvoices.issueDate, end),
+    ));
+    const ids = sourceRows.map((row) => row.id);
+    const sourceLines = ids.length ? await db.select().from(einvInvoiceLines).where(inArray(einvInvoiceLines.invoiceId, ids)).orderBy(einvInvoiceLines.sequence) : [];
+    const linesByInvoice = new Map<number, typeof sourceLines>();
+    for (const line of sourceLines) linesByInvoice.set(line.invoiceId, [...(linesByInvoice.get(line.invoiceId) ?? []), line]);
+    const invoices: GstExportInvoice[] = sourceRows.map((row) => ({
+      ...row,
+      lines: (linesByInvoice.get(row.id) ?? []).map((line) => ({
+        description: line.description, taxableAmount: line.taxableAmount,
+        cgstRate: line.cgstRate, cgstAmount: line.cgstAmount,
+        sgstRate: line.sgstRate, sgstAmount: line.sgstAmount,
+        igstRate: line.igstRate, igstAmount: line.igstAmount,
+        cessRate: line.cessRate, cessAmount: line.cessAmount,
+      })),
+    }));
+
+    // AR invoices have no persisted GST component split. If the same invoice is
+    // present in e-invoicing, that is the canonical tax source; otherwise block
+    // this export instead of silently omitting a potentially taxable sale.
+    const arSourceRows = await db.select({ invoiceNumber: arInvoices.invoiceNumber, status: arInvoices.status })
+      .from(arInvoices).where(and(
+        eq(arInvoices.orgId, orgId), gte(arInvoices.issueDate, start), lt(arInvoices.issueDate, end),
+        sql`${arInvoices.status} not in ('draft', 'void')`,
+      ));
+    const eInvoiceNumbers = new Set(sourceRows.filter((row) => row.status === "acknowledged").map((row) => row.invoiceNumber.trim().toUpperCase()));
+    const [existingGstr1] = await db.select({ id: gstReturns.id }).from(gstReturns).where(and(
+      eq(gstReturns.orgId, orgId), eq(gstReturns.returnType, "gstr1"), eq(gstReturns.period, period),
+    )).limit(1);
+    const manualEntries: GstManualReturnEntry[] = existingGstr1 ? await db.select({
+      id: gstReturnEntries.id, entryType: gstReturnEntries.entryType, invoiceNumber: gstReturnEntries.invoiceNumber,
+      invoiceDate: gstReturnEntries.invoiceDate, partyGstin: gstReturnEntries.partyGstin,
+      placeOfSupply: gstReturnEntries.placeOfSupply, taxRate: gstReturnEntries.taxRate, cessRate: gstReturnEntries.cessRate,
+      taxableValue: gstReturnEntries.taxableValue, cgstAmount: gstReturnEntries.cgstAmount,
+      sgstAmount: gstReturnEntries.sgstAmount, igstAmount: gstReturnEntries.igstAmount,
+      cessAmount: gstReturnEntries.cessAmount, originalInvoiceNumber: gstReturnEntries.originalInvoiceNumber,
+      originalInvoiceDate: gstReturnEntries.originalInvoiceDate, originalPeriod: gstReturnEntries.originalPeriod,
+    }).from(gstReturnEntries).where(and(eq(gstReturnEntries.returnId, existingGstr1.id), eq(gstReturnEntries.orgId, orgId))) : [];
+
+    let result;
+    let schemaVersion: string;
+    if (returnType === "gstr1") {
+      result = buildGstr1(organization?.gstin ?? null, period, invoices, manualEntries);
+      schemaVersion = gstr1ApiVersionForPeriod(period);
+    } else {
+      const [purchaseTaxSummary] = await db.select({
+        count: sql<number>`count(*)::int`,
+        taxableCount: sql<number>`count(*) filter (where cast(${purchaseInvoices.taxAmount} as numeric) > 0)::int`,
+      }).from(purchaseInvoices).where(and(
+        eq(purchaseInvoices.orgId, orgId), gte(purchaseInvoices.invoiceDate, start), lt(purchaseInvoices.invoiceDate, end),
+        sql`${purchaseInvoices.status} not in ('draft', 'blocked')`,
+      ));
+      result = buildGstr3b(organization?.gstin ?? null, period, invoices, Number(purchaseTaxSummary?.count ?? 0), Number(purchaseTaxSummary?.taxableCount ?? 0));
+      schemaVersion = GSTN_GSTR3B_API_VERSION;
+      result.problems.push({ severity: "warning", code: "gstn_schema_draft", message: "GSTN currently marks the GSTR-3B Save API v7.1 request schema as Draft. Validate the export against the live portal before use." });
+    }
+    for (const arInvoice of arSourceRows) {
+      if (!eInvoiceNumbers.has(arInvoice.invoiceNumber.trim().toUpperCase())) {
+        result.problems.push({ severity: "error", code: "ar_invoice_tax_breakdown_missing", message: "This Accounts Receivable invoice has no persisted GST component breakdown and is not included in the return export.", record: arInvoice.invoiceNumber });
+      }
+    }
+    for (const issue of validateGstnRequestSchema(returnType, schemaVersion, result.payload)) {
+      result.problems.push({ severity: "error", code: issue.code, message: issue.message });
+    }
+
+    const errors = result.problems.filter((item) => item.severity === "error");
+    if (errors.length) {
+      res.json({ success: false, data: { returnType, period, schemaVersion, schemaStatus: gstnSchemaStatus(returnType), summary: result.summary, validation: result.problems }, error: "Resolve validation errors before export." });
+      return;
+    }
+    const [saved] = await db.insert(gstReturnGenerations).values({
+      orgId, returnType, period, gstin: organization!.gstin!.toUpperCase(), schemaVersion,
+      payload: result.payload, summary: result.summary, generatedBy: req.user!.userId,
+    }).returning({ id: gstReturnGenerations.id, createdAt: gstReturnGenerations.createdAt });
+    res.status(201).json({ success: true, data: {
+      id: saved.id, returnType, period, schemaVersion, schemaStatus: gstnSchemaStatus(returnType), payload: result.payload,
+      summary: result.summary, validation: result.problems, generatedAt: saved.createdAt,
+    } });
+  } catch (error) {
+    console.error("GST return export generation failed", error);
+    res.status(500).json({ success: false, error: "Failed to generate GST return export." });
+  }
+});
+
+router.get("/exports/history", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  try {
+    const filters = [eq(gstReturnGenerations.orgId, req.user!.orgId!)];
+    const returnType = String(req.query.returnType ?? "");
+    const period = String(req.query.period ?? "");
+    if (["gstr1", "gstr3b"].includes(returnType)) filters.push(eq(gstReturnGenerations.returnType, returnType));
+    if (/^\d{4}-\d{2}$/.test(period)) filters.push(eq(gstReturnGenerations.period, period));
+    const rows = await db.select({
+      id: gstReturnGenerations.id, returnType: gstReturnGenerations.returnType, period: gstReturnGenerations.period,
+      gstin: gstReturnGenerations.gstin, schemaVersion: gstReturnGenerations.schemaVersion,
+      summary: gstReturnGenerations.summary, createdAt: gstReturnGenerations.createdAt,
+    }).from(gstReturnGenerations).where(and(...filters)).orderBy(desc(gstReturnGenerations.createdAt)).limit(50);
+    res.json({ success: true, data: rows.map((row) => ({
+      ...row,
+      schemaStatus: row.returnType === "gstr3b" ? "Draft" : "Final",
+    })) });
+  } catch (error) {
+    console.error("GST return export history failed", error);
+    res.status(500).json({ success: false, error: "Failed to load GST return export history." });
+  }
+});
+
+router.get("/exports/:id/download", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
+  const id = Number.parseInt(req.params.id as string, 10);
+  if (!Number.isInteger(id) || id < 1) { res.status(400).json({ success: false, error: "Invalid export id." }); return; }
+  try {
+    const [generation] = await db.select().from(gstReturnGenerations).where(and(
+      eq(gstReturnGenerations.id, id), eq(gstReturnGenerations.orgId, req.user!.orgId!),
+    )).limit(1);
+    if (!generation) { res.status(404).json({ success: false, error: "GST return export not found." }); return; }
+    const fileName = `${generation.returnType.toUpperCase()}-${generation.period}-${generation.gstin}.json`;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.send(JSON.stringify(generation.payload, null, 2));
+  } catch (error) {
+    console.error("GST return export download failed", error);
+    res.status(500).json({ success: false, error: "Failed to download GST return export." });
+  }
+});
+
 router.get("/returns", requirePermission(MODULE, "view"), async (req: AuthRequest, res) => {
   try {
     const orgId = req.user!.orgId!;
@@ -475,6 +768,7 @@ router.post("/returns/:id/submit", requirePermission(MODULE, "edit"), async (req
     const [existing] = await db.select().from(gstReturns)
       .where(and(eq(gstReturns.id, id), eq(gstReturns.orgId, orgId))).limit(1);
     if (!existing) { res.status(404).json({ success: false, error: "GST return not found" }); return; }
+    await db.insert(auditLogs).values(gstPortalAuditValues(req, "FILING_BLOCKED", `${existing.returnType.toUpperCase()} ${existing.period} filing request blocked; no authorized GSTN/GSP adapter is installed and the return was not filed.`, "failed"));
     res.status(503).json({ success: false, error: "Direct GST portal filing is unavailable: no authorized GSTN/GSP integration is configured. The return has not been filed." });
   } catch {
     res.status(500).json({ success: false, error: "Failed to submit GST return" });

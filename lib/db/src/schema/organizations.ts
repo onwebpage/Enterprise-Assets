@@ -20,6 +20,12 @@ export const organizations = pgTable("organizations", {
   gstin: text("gstin"),
   // UPI ID (VPA) printed as a payment QR on invoices, e.g. "business@okhdfcbank"
   upiId: text("upi_id"),
+  paymentQrDocumentId: integer("payment_qr_document_id"),
+  accountHolderName: text("account_holder_name"),
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  ifscCode: text("ifsc_code"),
+  paymentInstructions: text("payment_instructions"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

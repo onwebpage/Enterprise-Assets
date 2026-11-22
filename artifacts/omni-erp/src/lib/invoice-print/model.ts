@@ -86,6 +86,8 @@ export interface InvoicePrintLine {
   index: number;
   description: string;
   quantity: string;
+  /** Unit of measure when an upstream invoice source provides one. */
+  unit: string;
   unitPrice: string;
   amount: string;
 }
@@ -142,8 +144,7 @@ export interface InvoicePrintModel {
   hasBalance: boolean;
   paymentStatus: { label: string; tone: PaymentStatusTone };
   payments: InvoicePrintPayment[];
-  /** UPI payment request for the outstanding balance, when the organization has a UPI ID. */
-  upi: { id: string; payee: string; amount: string; uri: string } | null;
+  payment: { qrDataUrl: string; upiId: string; accountHolderName: string; bankName: string; accountNumber: string; ifscCode: string; instructions: string } | null;
   notes: string;
 }
 
@@ -276,25 +277,6 @@ export function rupeesInWords(paise: number): string {
   return remainder > 0 ? `${words} and ${wordsBelowThousand(remainder)} Paise Only` : `${words} Only`;
 }
 
-// ── UPI ───────────────────────────────────────────────────────────────────────
-
-const UPI_ID_PATTERN = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;
-
-export function isValidUpiId(value: string | null | undefined): boolean {
-  return UPI_ID_PATTERN.test((value ?? '').trim());
-}
-
-function buildUpiUri(upiId: string, payee: string, balancePaise: number, invoiceNumber: string): string {
-  const params = [
-    `pa=${encodeURIComponent(upiId).replace(/%40/g, '@')}`,
-    `pn=${encodeURIComponent(payee)}`,
-    `am=${(balancePaise / 100).toFixed(2)}`,
-    'cu=INR',
-    `tn=${encodeURIComponent(`Invoice ${invoiceNumber}`)}`,
-  ];
-  return `upi://pay?${params.join('&')}`;
-}
-
 // ── Payment status ────────────────────────────────────────────────────────────
 
 function derivePaymentStatus(invoice: ARInvoice, paidPaise: number, balancePaise: number): InvoicePrintModel['paymentStatus'] {
@@ -334,16 +316,15 @@ export function buildInvoicePrintModel(source: InvoicePrintSource): InvoicePrint
       index: i + 1,
       description: line.description,
       quantity: formatQuantity(line.quantity),
+      // Current AR invoice records do not store a unit; tolerate one from enriched API data.
+      unit: line.unit?.trim() ?? '',
       unitPrice: formatRupees(toPaise(line.unitPrice)),
       amount: formatRupees(toPaise(line.amount)),
     }));
   const totalQuantity = (invoice.lines ?? []).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
 
-  const upiId = (organization?.upiId ?? '').trim();
-  const canCollect = balancePaise > 0 && invoice.status !== 'void' && invoice.status !== 'draft';
-  const upiPayee = legalName || companyName;
-  const upi = canCollect && isValidUpiId(upiId)
-    ? { id: upiId, payee: upiPayee, amount: formatRupees(balancePaise), uri: buildUpiUri(upiId, upiPayee, balancePaise, invoice.invoiceNumber) }
+  const payment = organization && [organization.paymentQrDataUrl, organization.upiId, organization.accountHolderName, organization.bankName, organization.accountNumber, organization.ifscCode, organization.paymentInstructions].some((value) => !!value?.trim())
+    ? { qrDataUrl: organization.paymentQrDataUrl ?? '', upiId: organization.upiId?.trim() ?? '', accountHolderName: organization.accountHolderName?.trim() ?? '', bankName: organization.bankName?.trim() ?? '', accountNumber: organization.accountNumber?.trim() ?? '', ifscCode: organization.ifscCode?.trim() ?? '', instructions: organization.paymentInstructions?.trim() ?? '' }
     : null;
 
   const cityLine = [customer?.city, customer?.country].map((part) => part?.trim()).filter(Boolean).join(', ');
@@ -404,7 +385,7 @@ export function buildInvoicePrintModel(source: InvoicePrintSource): InvoicePrint
         reference: payment.reference?.trim() ?? '',
         amount: formatRupees(toPaise(payment.amount)),
       })),
-    upi,
+    payment,
     notes: invoice.notes?.trim() ?? '',
   };
 }

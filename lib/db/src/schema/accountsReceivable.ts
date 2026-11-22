@@ -102,6 +102,7 @@ export const arInvoiceLines = pgTable("ar_invoice_lines", {
   invoiceId:   integer("invoice_id").notNull().references(() => arInvoices.id, { onDelete: "cascade" }),
   description: text("description").notNull(),
   quantity:    numeric("quantity",   { precision: 12, scale: 4 }).notNull().default("1"),
+  unit:        text("unit"),
   unitPrice:   numeric("unit_price", { precision: 15, scale: 2 }).notNull().default("0"),
   amount:      numeric("amount",     { precision: 15, scale: 2 }).notNull().default("0"),
   sequence:    integer("sequence").notNull().default(0),
@@ -173,6 +174,7 @@ export type InvoiceShipToInput = z.infer<typeof invoiceShipToSchema>;
 export const insertARInvoiceLineSchema = z.object({
   description: z.string().min(1).max(500),
   quantity:    amountStr.optional().default("1"),
+  unit:        z.string().trim().min(1).max(30).nullable().optional(),
   unitPrice:   amountStr.optional().default("0"),
   sequence:    z.number().int().min(0).optional().default(0),
 });

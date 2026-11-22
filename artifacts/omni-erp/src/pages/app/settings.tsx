@@ -11,6 +11,8 @@ import AppLayout from '@/components/app/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { api, type ApiResponse } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import {
   useProfile, useUpdateProfile, useChangePassword, useToggleMfa,
@@ -110,13 +112,16 @@ export default function SettingsPage() {
 
 // ── General Tab ───────────────────────────────────────────────────────────────
 function GeneralTab({ toast }: { toast: ReturnType<typeof useToast>['toast'] }) {
-  const { data: org, isLoading } = useOrgSettings();
+  const { data: org, isLoading, refetch: refreshOrg } = useOrgSettings();
   const updateOrg = useUpdateOrg();
+  const [payment, setPayment] = useState({ upiId: '', accountHolderName: '', bankName: '', accountNumber: '', ifscCode: '', paymentInstructions: '' });
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [uploadingQr, setUploadingQr] = useState(false);
 
   const [form, setForm] = useState({
     name: '', legalName: '', taxId: '', industry: '',
     foundedYear: '', employeeCount: '', currency: 'INR',
-    fiscalYearStart: 'Jan', country: '', gstin: '', upiId: '',
+    fiscalYearStart: 'Jan', country: '', gstin: '',
   });
 
   useEffect(() => {
@@ -132,8 +137,8 @@ function GeneralTab({ toast }: { toast: ReturnType<typeof useToast>['toast'] }) 
         fiscalYearStart: org.fiscalYearStart ?? 'Jan',
         country: org.country ?? '',
         gstin: org.gstin ?? '',
-        upiId: org.upiId ?? '',
       });
+      setPayment({ upiId: org.upiId ?? '', accountHolderName: org.accountHolderName ?? '', bankName: org.bankName ?? '', accountNumber: org.accountNumber ?? '', ifscCode: org.ifscCode ?? '', paymentInstructions: org.paymentInstructions ?? '' });
     }
   }, [org]);
 
@@ -151,6 +156,36 @@ function GeneralTab({ toast }: { toast: ReturnType<typeof useToast>['toast'] }) 
     } catch (err: unknown) {
       toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to save', variant: 'destructive' });
     }
+  }
+
+  async function savePaymentDetails() {
+    setSavingPayment(true);
+    try {
+      await api.put<ApiResponse<unknown>>('/settings/org/payment-details', payment);
+      toast({ title: 'Payment details saved' });
+    } catch (err) { toast({ title: 'Could not save payment details', description: err instanceof Error ? err.message : undefined, variant: 'destructive' }); }
+    finally { setSavingPayment(false); }
+  }
+
+  async function uploadQr(file?: File) {
+    if (!file) return;
+    const extOkay = /\.(png|jpe?g)$/i.test(file.name);
+    if (!extOkay || !['image/png', 'image/jpeg'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      toast({ title: 'Choose a PNG or JPG image under 2 MB', variant: 'destructive' }); return;
+    }
+    setUploadingQr(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] ?? ''); reader.onerror = () => reject(new Error('Could not read image')); reader.readAsDataURL(file); });
+      await api.post<ApiResponse<unknown>>('/settings/org/payment-qr', { mimeType: file.type, fileName: file.name, base64 });
+      await refreshOrg();
+      toast({ title: 'Payment QR uploaded' });
+    } catch (err) { toast({ title: 'Could not upload QR', description: err instanceof Error ? err.message : undefined, variant: 'destructive' }); }
+    finally { setUploadingQr(false); }
+  }
+
+  async function removeQr() {
+    try { await api.delete<ApiResponse<unknown>>('/settings/org/payment-qr'); await refreshOrg(); toast({ title: 'Payment QR removed' }); }
+    catch (err) { toast({ title: 'Could not remove QR', description: err instanceof Error ? err.message : undefined, variant: 'destructive' }); }
   }
 
   if (isLoading) return <LoadingCard />;
@@ -213,15 +248,19 @@ function GeneralTab({ toast }: { toast: ReturnType<typeof useToast>['toast'] }) 
         </div>
       </Section>
 
-      <Section title="Invoice Payments">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="UPI ID">
-            <Input value={form.upiId} onChange={f('upiId')} className={inputCls} placeholder="business@okhdfcbank" />
-          </Field>
-          <p className="text-xs text-white/35 self-end pb-2">
-            Printed invoices with a balance due show a UPI QR code for this ID. Leave empty to print invoices without a QR code.
-          </p>
+      <Section title="Payment Details">
+        <p className="text-xs text-white/40">These organization-provided details appear on invoices. No QR is generated automatically.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {([['upiId', 'UPI ID'], ['accountHolderName', 'Account holder name'], ['bankName', 'Bank name'], ['accountNumber', 'Account number'], ['ifscCode', 'IFSC code']] as const).map(([key, label]) => <Field key={key} label={label}><Input value={payment[key]} onChange={(e) => setPayment((p) => ({ ...p, [key]: e.target.value }))} className={inputCls} /></Field>)}
+          <Field label="Payment instructions"><Textarea value={payment.paymentInstructions} onChange={(e) => setPayment((p) => ({ ...p, paymentInstructions: e.target.value }))} maxLength={1000} className={inputCls} /></Field>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center rounded-md bg-[#2563EB] px-3 py-2 text-sm text-white">{uploadingQr ? 'Uploading…' : org?.paymentQrDataUrl ? 'Replace QR image' : 'Upload existing UPI QR'}<input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" className="sr-only" disabled={uploadingQr} onChange={(e) => { void uploadQr(e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>
+          {org?.paymentQrDataUrl && <><img src={org.paymentQrDataUrl} alt="Current organization payment QR" className="h-20 w-20 rounded border border-white/10 bg-white object-contain p-1" /><Button variant="outline" onClick={() => void removeQr()} className="border-white/10 bg-transparent text-white/70">Remove QR</Button></>}
+          <p className="text-xs text-white/35">PNG or JPG/JPEG, max 2 MB. Use your existing QR image.</p>
+        </div>
+        {(org?.paymentQrDataUrl || Object.values(payment).some(Boolean)) && <div className="rounded-lg border border-white/10 bg-white p-4 text-slate-800"><p className="mb-2 text-xs font-bold uppercase tracking-wide">Invoice preview · Scan &amp; Pay</p><div className="flex items-center gap-3">{org?.paymentQrDataUrl && <img src={org.paymentQrDataUrl} alt="Invoice QR preview" className="h-16 w-16 object-contain" />}<div className="text-xs">{payment.upiId && <div>UPI ID: {payment.upiId}</div>}{payment.accountHolderName && <div>Account holder: {payment.accountHolderName}</div>}{payment.bankName && <div>Bank: {payment.bankName}</div>}{payment.accountNumber && <div>Account: {payment.accountNumber}</div>}{payment.ifscCode && <div>IFSC: {payment.ifscCode}</div>}{payment.paymentInstructions && <div>{payment.paymentInstructions}</div>}</div></div></div>}
+        <div className="flex justify-end"><Button onClick={() => void savePaymentDetails()} disabled={savingPayment} className="bg-[#2563EB]">{savingPayment ? 'Saving…' : 'Save payment details'}</Button></div>
       </Section>
 
       <div className="flex justify-end">

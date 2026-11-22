@@ -8,6 +8,8 @@
     "build": "vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "test:finance-returns": "tsx scripts/verify-finance-returns.ts",
+    "test:gst-return-export": "tsx scripts/test-gst-return-export.ts",
+    "test:gst-portal-config": "tsx scripts/test-gst-portal-config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

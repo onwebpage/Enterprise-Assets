@@ -12,7 +12,7 @@ export type GSTReturnType = (typeof GST_RETURN_TYPES)[number];
 export const GST_RETURN_STATUSES = ["draft", "pending", "filed", "overdue", "revised"] as const;
 export type GSTReturnStatus = (typeof GST_RETURN_STATUSES)[number];
 
-export const GST_ENTRY_TYPES = ["b2b", "b2c_large", "b2c_small", "export", "import", "rcm", "nil_exempt", "other"] as const;
+export const GST_ENTRY_TYPES = ["b2b", "b2c_large", "b2c_small", "export", "import", "rcm", "nil_exempt", "other", "credit_note", "debit_note", "amendment_b2b", "amendment_b2c"] as const;
 export type GSTEntryType = (typeof GST_ENTRY_TYPES)[number];
 
 export const TDS_ENTRY_TYPES = ["tds", "tcs"] as const;
@@ -88,12 +88,16 @@ export interface GSTReturnEntry {
   uqc: string | null;
   quantity: string | null;
   taxRate: string | null;
+  cessRate: string | null;
   taxableValue: string;
   cgstAmount: string;
   sgstAmount: string;
   igstAmount: string;
   cessAmount: string;
   totalTax: string;
+  originalInvoiceNumber: string | null;
+  originalInvoiceDate: string | null;
+  originalPeriod: string | null;
   notes: string | null;
   createdAt: string;
 }
@@ -206,11 +210,15 @@ export interface GSTReturnEntryFormValues {
   uqc?: string | null;
   quantity?: string | null;
   taxRate?: string | null;
+  cessRate?: string | null;
   taxableValue?: string;
   cgstAmount?: string;
   sgstAmount?: string;
   igstAmount?: string;
   cessAmount?: string;
+  originalInvoiceNumber?: string | null;
+  originalInvoiceDate?: string | null;
+  originalPeriod?: string | null;
   notes?: string | null;
 }
 

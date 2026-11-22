@@ -173,7 +173,7 @@ function drawSheet(pen: Pen, model: InvoicePrintModel, format: 'a4' | 'a5', bran
   }
 
   const qrSize = 21;
-  const showA5Pay = a5 && !!model.upi;
+  const showA5Pay = a5 && !!model.payment;
   const payBlockWidth = showA5Pay ? qrSize + 34 : 0;
   const partiesWidth = metaLeft - left - (showA5Pay ? payBlockWidth + 8 : 6);
   // A4 gives Ship To its own column beside Bill To; the half-sheet prints it as one line under Bill To.
@@ -204,13 +204,13 @@ function drawSheet(pen: Pen, model: InvoicePrintModel, format: 'a4' | 'a5', bran
   }
 
   let payY = y;
-  if (showA5Pay && model.upi) {
+  if (showA5Pay && model.payment) {
     const payLeft = metaLeft - 4 - payBlockWidth;
-    const drawn = pen.qr(model.upi.uri, payLeft, y, qrSize);
+    const drawn = !!model.payment.qrDataUrl;
+    if (drawn) { try { doc.addImage(model.payment.qrDataUrl, payLeft, y, qrSize, qrSize); } catch { /* image remains optional */ } }
     const textLeft = drawn ? payLeft + qrSize + 2.5 : payLeft;
-    let textY = pen.text(pen.wrap('SCAN TO PAY WITH ANY UPI APP', 30, { size: labelSize, bold: true }), textLeft, y, { size: labelSize, bold: true, color: LABEL });
-    textY = pen.text(model.upi.amount, textLeft, textY, { size: 9.5, bold: true });
-    textY = pen.text(pen.wrap(`UPI ID: ${model.upi.id}`, 30, { size: base }), textLeft, textY, { size: base, color: MUTED });
+    let textY = pen.text('SCAN & PAY', textLeft, y, { size: labelSize, bold: true, color: LABEL });
+    for (const detail of [model.payment.upiId && `UPI: ${model.payment.upiId}`, model.payment.accountHolderName && `Account holder: ${model.payment.accountHolderName}`, model.payment.bankName && `Bank: ${model.payment.bankName}`, model.payment.accountNumber && `Account: ${model.payment.accountNumber}`, model.payment.ifscCode && `IFSC: ${model.payment.ifscCode}`, model.payment.instructions].filter(Boolean) as string[]) textY = pen.text(pen.wrap(detail, 30, { size: base }), textLeft, textY, { size: base, color: MUTED });
     payY = Math.max(textY, drawn ? y + qrSize : textY);
   }
 
@@ -251,7 +251,7 @@ function drawSheet(pen: Pen, model: InvoicePrintModel, format: 'a4' | 'a5', bran
     }
     pen.text(String(line.index), left + padX, y + padY, { size: base, color: LABEL });
     pen.text(description, descriptionLeft, y + padY, { size: base });
-    pen.text(line.quantity, quantityRight, y + padY, { size: base, align: 'right' });
+    pen.text([line.quantity, line.unit].filter(Boolean).join(' '), quantityRight, y + padY, { size: base, align: 'right' });
     pen.text(line.unitPrice, rateRight, y + padY, { size: base, align: 'right' });
     pen.text(line.amount, amountRight, y + padY, { size: base, align: 'right' });
     y += rowHeight;
@@ -269,7 +269,7 @@ function drawSheet(pen: Pen, model: InvoicePrintModel, format: 'a4' | 'a5', bran
   const totalRows: TotalRow[] = [
     { name: 'Subtotal', value: model.subtotal },
     ...(model.discount ? [{ name: 'Discount', value: model.discount }] : []),
-    ...(model.discount && model.taxRows.length > 0 ? [{ name: 'Taxable amount', value: model.taxableAmount, kind: 'rule' as const }] : []),
+    ...(model.taxRows.length > 0 ? [{ name: 'Taxable amount', value: model.taxableAmount, kind: 'rule' as const }] : []),
     ...model.taxRows.map((row) => ({ name: row.label, value: row.amount })),
     { name: 'Grand total', value: model.grandTotal, kind: 'grand' },
     { name: 'Amount paid', value: model.amountPaid },
@@ -329,20 +329,19 @@ function drawSheet(pen: Pen, model: InvoicePrintModel, format: 'a4' | 'a5', bran
   y = Math.max(summaryY, totalsY);
 
   // A4 payment box.
-  if (!a5 && model.upi) {
-    const boxSize = 30;
-    ensure(boxSize + 11);
+  if (!a5 && model.payment) {
+    const boxSize = model.payment.qrDataUrl ? 30 : 0;
+    ensure(boxSize + 30);
     y += 5;
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.2);
     doc.roundedRect(left, y, contentWidth, boxSize + 6, 1.5, 1.5, 'S');
-    const drawn = pen.qr(model.upi.uri, left + 3, y + 3, boxSize);
+    const drawn = !!model.payment.qrDataUrl;
+    if (drawn) { try { doc.addImage(model.payment.qrDataUrl, left + 3, y + 3, boxSize, boxSize); } catch { /* QR upload is optional */ } }
     const textLeft = left + (drawn ? boxSize + 7 : 4);
-    let textY = label('Scan to pay with any UPI app', textLeft, y + 8);
-    textY = pen.text(model.upi.amount, textLeft, textY + 0.5, { size: 12, bold: true });
-    textY = pen.text(`UPI ID: ${model.upi.id}`, textLeft, textY + 0.5, { size: base, color: MUTED });
-    pen.text(pen.wrap(`Payee: ${model.upi.payee}`, right - textLeft - 4, { size: base })[0], textLeft, textY, { size: base, color: MUTED });
-    y += boxSize + 6;
+    let textY = label('Scan & Pay', textLeft, y + 5);
+    for (const detail of [model.payment.upiId && `UPI ID: ${model.payment.upiId}`, model.payment.accountHolderName && `Account holder: ${model.payment.accountHolderName}`, model.payment.bankName && `Bank: ${model.payment.bankName}`, model.payment.accountNumber && `Account number: ${model.payment.accountNumber}`, model.payment.ifscCode && `IFSC: ${model.payment.ifscCode}`, model.payment.instructions].filter(Boolean) as string[]) textY = pen.text(pen.wrap(detail, right - textLeft - 4, { size: base }), textLeft, textY, { size: base, color: MUTED });
+    y += Math.max(boxSize + 6, textY - y + 3);
   }
 
   // Closing line.
@@ -440,7 +439,7 @@ function drawReceipt(pen: Pen, model: InvoicePrintModel, allowPageBreaks: boolea
     const description = pen.wrap(line.description, width, { size: base });
     ensure((description.length + 1) * pen.lineHeight(base) + 1.4); // keep an item together
     y = pen.text(description, left, y + 0.7, { size: base, color: BLACK });
-    pen.text(`${line.quantity} × ${line.unitPrice}`, left, y, { size: base, color: BLACK });
+    pen.text(`${[line.quantity, line.unit].filter(Boolean).join(' ')} × ${line.unitPrice}`, left, y, { size: base, color: BLACK });
     y = pen.text(line.amount, right, y, { size: base, color: BLACK, align: 'right' }) + 0.7;
   }
 
@@ -449,7 +448,7 @@ function drawReceipt(pen: Pen, model: InvoicePrintModel, allowPageBreaks: boolea
   pair('Total qty', model.totalQuantity, { size: small });
   pair('Subtotal', model.subtotal);
   pair('Discount', model.discount);
-  if (model.discount && model.taxRows.length > 0) pair('Taxable amount', model.taxableAmount);
+  if (model.taxRows.length > 0) pair('Taxable amount', model.taxableAmount);
   for (const row of model.taxRows) pair(row.label, row.amount);
   ensure(24);
   rule(true);
@@ -475,13 +474,13 @@ function drawReceipt(pen: Pen, model: InvoicePrintModel, allowPageBreaks: boolea
     }
   }
 
-  if (model.upi) {
-    const qrSize = 38;
-    ensure(qrSize + 16);
+  if (model.payment) {
+    const qrSize = model.payment.qrDataUrl ? 38 : 0;
+    ensure(qrSize + 32);
     rule();
-    centered(`SCAN TO PAY ${model.upi.amount}`, { size: base, bold: true });
-    if (pen.qr(model.upi.uri, center - qrSize / 2, y + 1, qrSize)) y += qrSize + 1;
-    centered(`UPI: ${model.upi.id}`, { size: small });
+    centered('SCAN & PAY', { size: base, bold: true });
+    if (qrSize) { try { doc.addImage(model.payment.qrDataUrl, center - qrSize / 2, y + 1, qrSize, qrSize); y += qrSize + 1; } catch { /* uploaded QR optional */ } }
+    for (const detail of [model.payment.upiId && `UPI: ${model.payment.upiId}`, model.payment.accountHolderName && `Account holder: ${model.payment.accountHolderName}`, model.payment.bankName && `Bank: ${model.payment.bankName}`, model.payment.accountNumber && `Account: ${model.payment.accountNumber}`, model.payment.ifscCode && `IFSC: ${model.payment.ifscCode}`, model.payment.instructions].filter(Boolean) as string[]) centered(detail, { size: small });
   }
 
   if (model.notes) {

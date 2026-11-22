@@ -235,13 +235,14 @@ export default function InvoicesTab() {
                         </button>
                       )}
                       <button onClick={() => setPrintInvoice(inv)}
-                        className="p-1.5 rounded hover:bg-white/[0.07] text-white/30 hover:text-[#2563EB] transition-colors" title="Print Invoice (A4 / A5 / 80mm)">
-                        <Printer className="w-3.5 h-3.5" />
+                        className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded hover:bg-blue-500/10 text-blue-300/80 hover:text-blue-200 transition-colors text-xs font-medium" title="Print Invoice (A4 / A5 / 80mm)" aria-label={`Print invoice ${inv.invoiceNumber}`}>
+                        <Printer className="w-3.5 h-3.5" /><span>Print</span>
                       </button>
                       <button onClick={() => handleDownloadPdf(inv)} disabled={downloadingId === inv.id}
-                        className="p-1.5 rounded hover:bg-white/[0.07] text-white/30 hover:text-white/70 transition-colors disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded hover:bg-white/[0.07] text-white/60 hover:text-white/90 transition-colors text-xs font-medium disabled:opacity-60"
+                        aria-label={`Download PDF for invoice ${inv.invoiceNumber}`}
                         title={`Download PDF (${INVOICE_PRINT_FORMAT_SPECS[getStoredInvoicePrintFormat()].label})`}>
-                        {downloadingId === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        {downloadingId === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}<span>PDF</span>
                       </button>
                       {canEdit && (
                         <button onClick={() => openEdit(inv)}

@@ -7,13 +7,14 @@ import { Router } from "express";
 import { eq, and, ilike, isNull, or, sql, desc } from "drizzle-orm";
 import {
   db, permissions, roles, organizations,
-  invCategories, invWarehouses, invProducts, invStockLevels,
+  invCategories, invWarehouses, invProducts, invCustomUnits, invStockLevels,
   invMovements, invTransfers, invTransferLines,
 } from "@workspace/db";
 import {
   insertInvCategorySchema, updateInvCategorySchema,
   insertInvWarehouseSchema, updateInvWarehouseSchema,
   insertInvProductSchema, updateInvProductSchema,
+  INV_PRODUCT_UNITS,
   insertInvMovementSchema,
   insertInvTransferSchema, updateInvTransferSchema,
 } from "@workspace/db/schema";
@@ -25,6 +26,13 @@ const router = Router();
 router.use(requireAuth);
 
 const MODULE = "Inventory";
+
+async function isRegisteredProductUnit(orgId: number, unit: string): Promise<boolean> {
+  if (INV_PRODUCT_UNITS.some((known) => known.toLowerCase() === unit.toLowerCase())) return true;
+  const [custom] = await db.select({ id: invCustomUnits.id }).from(invCustomUnits)
+    .where(and(eq(invCustomUnits.orgId, orgId), sql`lower(${invCustomUnits.name}) = lower(${unit})`)).limit(1);
+  return !!custom;
+}
 
 function branchWarehouseScope(req: AuthRequest) {
   return req.user!.branchId
@@ -385,6 +393,10 @@ router.post("/products", requirePermission(MODULE, "create"), async (req: AuthRe
   if (!parsed.success) { res.status(422).json({ success: false, error: "Validation failed", details: parsed.error.issues }); return; }
   try {
     const orgId = req.user!.orgId!;
+    if (!(await isRegisteredProductUnit(orgId, parsed.data.unit))) {
+      res.status(422).json({ success: false, error: "Select a predefined or registered custom unit of measure" });
+      return;
+    }
     const [dup] = await db.select({ id: invProducts.id }).from(invProducts)
       .where(and(eq(invProducts.orgId, orgId), eq(invProducts.sku, parsed.data.sku))).limit(1);
     if (dup) { res.status(409).json({ success: false, error: `SKU "${parsed.data.sku}" already exists` }); return; }
@@ -402,9 +414,13 @@ router.put("/products/:id", requirePermission(MODULE, "edit"), async (req: AuthR
   if (!parsed.success) { res.status(422).json({ success: false, error: "Validation failed", details: parsed.error.issues }); return; }
   try {
     const orgId = req.user!.orgId!;
-    const [existing] = await db.select({ id: invProducts.id }).from(invProducts)
+    const [existing] = await db.select({ id: invProducts.id, unit: invProducts.unit }).from(invProducts)
       .where(and(eq(invProducts.id, id), eq(invProducts.orgId, orgId))).limit(1);
     if (!existing) { res.status(404).json({ success: false, error: "Product not found" }); return; }
+    if (parsed.data.unit && parsed.data.unit !== existing.unit && !(await isRegisteredProductUnit(orgId, parsed.data.unit))) {
+      res.status(422).json({ success: false, error: "Select a predefined or registered custom unit of measure" });
+      return;
+    }
     const [updated] = await db.update(invProducts).set({ ...parsed.data, updatedAt: new Date() })
       .where(eq(invProducts.id, id)).returning();
     res.json({ success: true, data: updated });

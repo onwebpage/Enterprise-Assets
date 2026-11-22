@@ -1,6 +1,7 @@
 import {
-  pgTable, serial, text, integer, timestamp, numeric, boolean,
+  pgTable, serial, text, integer, timestamp, numeric, boolean, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { organizations } from "./organizations";
 import { branches } from "./branches";
@@ -13,6 +14,8 @@ export type InvWarehouseStatus = (typeof INV_WAREHOUSE_STATUSES)[number];
 
 export const INV_PRODUCT_STATUSES = ["active", "inactive", "discontinued"] as const;
 export type InvProductStatus = (typeof INV_PRODUCT_STATUSES)[number];
+
+export const INV_PRODUCT_UNITS = ["PCS", "KG", "Gram", "Litre", "ML", "Meter", "CM", "Box", "Dozen", "Pack", "Set", "Ton"] as const;
 
 export const INV_MOVEMENT_TYPES = ["receipt", "dispatch", "transfer", "adjustment"] as const;
 export type InvMovementType = (typeof INV_MOVEMENT_TYPES)[number];
@@ -62,7 +65,7 @@ export const invProducts = pgTable("inv_products", {
   name:         text("name").notNull(),
   description:  text("description"),
   categoryId:   integer("category_id").references(() => invCategories.id, { onDelete: "set null" }),
-  unit:         text("unit").notNull().default("each"),      // each, kg, ltr, m, box
+  unit:         text("unit").notNull().default("PCS"),       // Product unit of measure
   costPrice:    numeric("cost_price",    { precision: 15, scale: 2 }).notNull().default("0"),
   sellingPrice: numeric("selling_price", { precision: 15, scale: 2 }).notNull().default("0"),
   reorderPoint: integer("reorder_point").notNull().default(0),
@@ -72,6 +75,15 @@ export const invProducts = pgTable("inv_products", {
   createdAt:    timestamp("created_at").notNull().defaultNow(),
   updatedAt:    timestamp("updated_at").notNull().defaultNow(),
 });
+
+/** Organization-specific units added by authorized master-data users. */
+export const invCustomUnits = pgTable("inv_custom_units", {
+  id:        serial("id").primaryKey(),
+  orgId:     integer("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name:      text("name").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({ orgNameUnique: uniqueIndex("inv_custom_units_org_name_uidx").on(table.orgId, sql`lower(${table.name})`) }));
 
 /**
  * inv_stock_levels — current on-hand qty per product per warehouse.
@@ -156,7 +168,7 @@ export const insertInvProductSchema = z.object({
   name:         z.string().trim().min(1).max(300),
   description:  z.string().trim().max(1000).nullable().optional(),
   categoryId:   z.number().int().positive().nullable().optional(),
-  unit:         z.string().trim().min(1).max(20).optional().default("each"),
+  unit:         z.string().trim().min(1).max(30).optional().default("PCS"),
   costPrice:    z.string().regex(/^\d+(\.\d{1,2})?$/).optional().default("0"),
   sellingPrice: z.string().regex(/^\d+(\.\d{1,2})?$/).optional().default("0"),
   reorderPoint: z.number().int().min(0).optional().default(0),
@@ -165,6 +177,10 @@ export const insertInvProductSchema = z.object({
   notes:        z.string().trim().max(1000).nullable().optional(),
 });
 export const updateInvProductSchema = insertInvProductSchema.partial();
+
+export const insertInvCustomUnitSchema = z.object({
+  name: z.string().trim().min(1).max(30).regex(/^[\p{L}\p{N}][\p{L}\p{N} ./_-]*$/u, "Use letters, numbers, spaces, or . / _ -"),
+});
 
 export const insertInvMovementSchema = z.object({
   productId:    z.number().int().positive(),

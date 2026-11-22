@@ -177,6 +177,7 @@ const transferStatusMap: Record<string, string> = {
   pending: 'pending', in_transit: 'processing', completed: 'completed',
   cancelled: 'inactive', on_hold: 'inactive',
 };
+const PRODUCT_UNITS = ['PCS', 'KG', 'Gram', 'Litre', 'ML', 'Meter', 'CM', 'Box', 'Dozen', 'Pack', 'Set', 'Ton'];
 
 // ─── Dialogs ──────────────────────────────────────────────────────────────────
 
@@ -198,7 +199,7 @@ function ProductDialog({
     name: product?.name ?? '',
     description: product?.description ?? '',
     categoryId: product?.categoryId ? String(product.categoryId) : '',
-    unit: product?.unit ?? 'each',
+    unit: product?.unit ?? 'PCS',
     costPrice: product?.costPrice ?? '0',
     sellingPrice: product?.sellingPrice ?? '0',
     reorderPoint: String(product?.reorderPoint ?? 0),
@@ -215,7 +216,7 @@ function ProductDialog({
         name: product?.name ?? '',
         description: product?.description ?? '',
         categoryId: product?.categoryId ? String(product.categoryId) : '',
-        unit: product?.unit ?? 'each',
+        unit: product?.unit ?? 'PCS',
         costPrice: product?.costPrice ?? '0',
         sellingPrice: product?.sellingPrice ?? '0',
         reorderPoint: String(product?.reorderPoint ?? 0),
@@ -277,7 +278,7 @@ function ProductDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-[#0d1225] border-white/[0.1] text-white">
-                {['each', 'kg', 'ltr', 'm', 'box', 'pcs'].map(u => (
+                {[...new Set([...PRODUCT_UNITS, form.unit])].map(u => (
                   <SelectItem key={u} value={u}>{u}</SelectItem>
                 ))}
               </SelectContent>
@@ -1173,7 +1174,7 @@ export default function Inventory() {
                           <div className="w-7 h-7 rounded-lg bg-white/[0.05] flex items-center justify-center flex-shrink-0">
                             <Box className="w-3.5 h-3.5 text-amber-400" />
                           </div>
-                          <span className="text-sm text-white/80 font-medium truncate max-w-[220px]">{p.name}</span>
+                          <span className="text-sm text-white/80 font-medium truncate max-w-[220px]">{p.name}<span className="ml-2 text-[10px] font-normal text-white/35">{p.unit}</span></span>
                         </div>
                       </td>
                       <td className="px-4 py-3">

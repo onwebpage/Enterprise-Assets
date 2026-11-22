@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { formatINR } from '@/lib/currency';
+import { api, type ApiResponse } from '@/lib/api';
 import {
   AR_INVOICE_STATUSES, useARCustomer, useARCustomers,
   type ARCustomer, type ARInvoice, type ARInvoiceFormValues, type ARInvoiceStatus,
@@ -21,6 +23,7 @@ const lineSchema = z.object({
   quantity:    z.string()
     .regex(/^\d+(\.\d{1,4})?$/, 'Enter a quantity, e.g. 1 or 2.5')
     .refine((value) => parseFloat(value) > 0, 'Quantity must be more than 0'),
+  unit:        z.string().trim().max(30, 'Unit must be 30 characters or fewer').optional(),
   unitPrice:   z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter a price, e.g. 1500 or 1500.50'),
   sequence:    z.number().int().optional(),
 });
@@ -72,10 +75,11 @@ function initialShipTo(invoice: ARInvoice | null | undefined): ShipToChoice {
   return { kind: 'keep' };
 }
 
-const EMPTY_LINE = { description: '', quantity: '1', unitPrice: '' };
+const EMPTY_LINE = { description: '', quantity: '1', unit: 'PCS', unitPrice: '' };
 
 const labelCls = 'block text-xs font-semibold text-white/50 uppercase tracking-wide mb-1.5';
 const inputCls = 'bg-white/[0.04] border-white/[0.07] text-white placeholder:text-white/25 h-9 text-sm focus:border-[#2563EB]/60 focus:ring-0';
+const selectCls = 'w-full rounded-md border border-white/[0.07] bg-[#0b1020] px-2 text-white outline-none focus:border-[#2563EB]/60';
 const invalidCls = 'border-red-500/60 focus:border-red-500/70';
 const errorCls = 'text-[11px] text-red-400 mt-1';
 const mobileLabelCls = 'block sm:hidden text-[10px] font-semibold text-white/30 uppercase tracking-wide mb-1';
@@ -260,6 +264,13 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const { data: productChoices = [] } = useQuery<{ id: number; sku: string; name: string; unit: string; sellingPrice: string }[]>({
+    queryKey: ['ar', 'invoice-product-picker'],
+    queryFn: async () => (await api.get<ApiResponse<{ id: number; sku: string; name: string; unit: string; sellingPrice: string }[]>>('/ar/products')).data,
+    enabled: open,
+    staleTime: 60_000,
+    retry: 1,
+  });
 
   const watchedLines    = useWatch({ control, name: 'lines' });
   const watchedTax      = useWatch({ control, name: 'taxAmount' });
@@ -305,7 +316,7 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
         taxAmount:     invoice.taxAmount,
         notes:         invoice.notes ?? '',
         lines: (invoice.lines && invoice.lines.length > 0)
-          ? invoice.lines.map((l) => ({ description: l.description, quantity: trimNumber(l.quantity), unitPrice: l.unitPrice, sequence: l.sequence }))
+          ? invoice.lines.map((l) => ({ description: l.description, quantity: trimNumber(l.quantity), unit: l.unit ?? '', unitPrice: l.unitPrice, sequence: l.sequence }))
           : [{ ...EMPTY_LINE }],
       });
     } else {
@@ -328,7 +339,7 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
       taxAmount: values.taxAmount || '0',
       notes: values.notes || null,
       shipTo: shipToChoiceToInput(shipTo),
-      lines: values.lines.map((l, i) => ({ description: l.description.trim(), quantity: l.quantity, unitPrice: l.unitPrice, sequence: i })),
+      lines: values.lines.map((l, i) => ({ description: l.description.trim(), quantity: l.quantity, unit: l.unit?.trim() || null, unitPrice: l.unitPrice, sequence: i })),
     });
   }
 
@@ -469,9 +480,9 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
               <label className={labelCls}>Line Items</label>
               <div className="border border-white/[0.07] rounded-lg overflow-hidden" data-testid="invoice-lines">
                 {/* Column headings (desktop) */}
-                <div className="hidden sm:grid grid-cols-[1fr_80px_110px_100px_32px] gap-2 px-3 py-2 border-b border-white/[0.06] bg-white/[0.02]">
-                  {['Description', 'Qty', 'Unit Price', 'Amount', ''].map((h, i) => (
-                    <span key={i} className={cn('text-[10px] font-semibold text-white/30 uppercase tracking-wide', i === 3 && 'text-right')}>{h}</span>
+                <div className="hidden sm:grid grid-cols-[1fr_68px_76px_100px_100px_32px] gap-2 px-3 py-2 border-b border-white/[0.06] bg-white/[0.02]">
+                    {['Description', 'Qty', 'Unit', 'Unit Price', 'Amount', ''].map((h, i) => (
+                    <span key={i} className={cn('text-[10px] font-semibold text-white/30 uppercase tracking-wide', i === 4 && 'text-right')}>{h}</span>
                   ))}
                 </div>
                 {fields.map((field, idx) => {
@@ -480,9 +491,21 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
                   const removable = canEditLines && fields.length > 1;
                   return (
                     <div key={field.id} data-testid={`invoice-line-${idx}`}
-                      className="grid grid-cols-2 sm:grid-cols-[1fr_80px_110px_100px_32px] gap-2 px-3 py-2.5 sm:py-2 border-b border-white/[0.04] last:border-0 items-start">
+                      className="grid grid-cols-2 sm:grid-cols-[1fr_68px_76px_100px_100px_32px] gap-2 px-3 py-2.5 sm:py-2 border-b border-white/[0.04] last:border-0 items-start">
                       <div className="col-span-2 sm:col-span-1 min-w-0">
                         <span className={mobileLabelCls}>Item {idx + 1} · Description</span>
+                        {canEditLines && productChoices.length > 0 && <select
+                          aria-label={`Select product for line ${idx + 1}`} value=""
+                          onChange={(event) => {
+                            const product = productChoices.find((choice) => choice.id === Number(event.target.value));
+                            if (!product) return;
+                            setValue(`lines.${idx}.description`, `${product.sku} — ${product.name}`, { shouldDirty: true, shouldValidate: true });
+                            setValue(`lines.${idx}.unit`, product.unit || 'PCS', { shouldDirty: true, shouldValidate: true });
+                            setValue(`lines.${idx}.unitPrice`, product.sellingPrice || '0', { shouldDirty: true, shouldValidate: true });
+                          }} className={cn(selectCls, 'mb-1 h-8 text-xs')}>
+                          <option value="">Select product to fill description, unit and price…</option>
+                          {productChoices.map((product) => <option key={product.id} value={product.id}>{product.sku} — {product.name}</option>)}
+                        </select>}
                         <Input {...register(`lines.${idx}.description`)} placeholder="Service / product…"
                           aria-label={`Line ${idx + 1} description`} aria-invalid={!!rowErrors?.description}
                           disabled={!canEditLines}
@@ -496,6 +519,14 @@ export default function InvoiceFormModal({ open, onClose, onSubmit, isSubmitting
                           disabled={!canEditLines}
                           className={cn(inputCls, 'h-8 text-xs sm:text-center', rowErrors?.quantity && invalidCls, !canEditLines && 'opacity-50')} />
                         {rowErrors?.quantity && <p className={errorCls}>{rowErrors.quantity.message}</p>}
+                      </div>
+                      <div className="min-w-0">
+                        <span className={mobileLabelCls}>Unit</span>
+                        <Input {...register(`lines.${idx}.unit`)} placeholder="PCS"
+                          aria-label={`Line ${idx + 1} unit`} aria-invalid={!!rowErrors?.unit}
+                          disabled={!canEditLines}
+                          className={cn(inputCls, 'h-8 text-xs sm:text-center', rowErrors?.unit && invalidCls, !canEditLines && 'opacity-50')} />
+                        {rowErrors?.unit && <p className={errorCls}>{rowErrors.unit.message}</p>}
                       </div>
                       <div className="min-w-0">
                         <span className={mobileLabelCls}>Unit Price</span>

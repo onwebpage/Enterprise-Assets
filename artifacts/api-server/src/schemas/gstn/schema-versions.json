@@ -1,0 +1,30 @@
+{
+  "source": "GSTN Developer Portal official API request schemas",
+  "schemaSource": "https://developer.gst.gov.in/apiportal/taxpayer/returns",
+  "gstr3b": {
+    "schema": "gstr3b-v7.1-request.schema.json",
+    "publishedOn": "2026-03-23",
+    "status": "Draft",
+    "version": "v7.1"
+  },
+  "gstr1": [
+    {
+      "schema": "gstr1-v5.0-request.schema.json",
+      "publishedOn": "2026-02-23",
+      "status": "FINAL",
+      "version": "v5.0"
+    },
+    {
+      "schema": "gstr1-4.1-request.schema.json",
+      "publishedOn": "2025-02-04",
+      "status": "FINAL",
+      "version": "v4.1"
+    },
+    {
+      "schema": "gstr1-4.0-request.schema.json",
+      "publishedOn": "2023-07-07",
+      "status": "FINAL",
+      "version": "v4.0"
+    }
+  ]
+}

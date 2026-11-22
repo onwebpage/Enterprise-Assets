@@ -100,13 +100,15 @@ try {
     brand: "ZorvanI ERP", documentTitle: "Tax Invoice", company: { name: "ZorvanI Services", legalName: "ZorvanI Services Pvt Ltd", gstin: "29ABCDE1234F1Z5", taxId: "", country: "India" },
     customer: { name: "Maharashtra Systems Pvt Ltd", addressLines: ["Mumbai, Maharashtra"], phone: "", email: "", gstin: "27ABCDE1234F1Z5" },
     shipTo: null, invoiceNumber: "INV-2026-1001", issueDate: "10 Oct 2026", dueDate: "09 Nov 2026", placeOfSupply: "Maharashtra",
-    lines: [{ index: 1, description: "Enterprise software subscription", quantity: "1", unitPrice: "50000.00", amount: "50000.00" }], totalQuantity: "1", subtotal: "₹50,000.00", discount: "", taxableAmount: "₹50,000.00",
+    lines: [{ index: 1, description: "Enterprise software subscription", quantity: "1", unit: "PCS", unitPrice: "50000.00", amount: "50000.00" }], totalQuantity: "1", subtotal: "₹50,000.00", discount: "", taxableAmount: "₹50,000.00",
     taxRows: [{ label: "IGST @ 18%", amount: "₹9,000.00" }], taxTotal: "₹9,000.00", grandTotal: "₹59,000.00", amountInWords: "Rupees Fifty Nine Thousand Only",
-    amountPaid: "₹0.00", balanceDue: "₹59,000.00", hasBalance: true, paymentStatus: { label: "Due", tone: "due" }, payments: [], upi: null, notes: "",
+    amountPaid: "₹0.00", balanceDue: "₹59,000.00", hasBalance: true, paymentStatus: { label: "Due", tone: "due" }, payments: [], payment: { qrDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pR8AAAAASUVORK5CYII=", upiId: "billing@example", accountHolderName: "ZorvanI Services", bankName: "Example Bank", accountNumber: "1234567890", ifscCode: "EXAM0000123", instructions: "Include the invoice number in the payment reference." }, notes: "",
   };
   for (const [format, widthMm, heightMm] of [["a4", 210, 297], ["a5", 210, 148], ["thermal80", 80, null]] as const) {
     const printHtml = renderInvoiceDocument(model, format);
     assert(printHtml.includes(`class="invoice-${format}"`) && printHtml.includes("INV-2026-1001"), `${format} print HTML contains invoice data`);
+    assert(printHtml.includes("1 PCS"), `${format} print HTML includes line unit of measure`);
+    assert(/scan &amp; pay/i.test(printHtml) && printHtml.includes("Example Bank") && printHtml.includes("data:image/png;base64"), `${format} print HTML includes configured payment details and supplied QR image`);
     if (format === "a4") assert(printHtml.includes("size: A4 portrait"));
     if (format === "a5") assert(printHtml.includes("size: A5 landscape"));
     if (format === "thermal80") assert(printHtml.includes("size: 80mm"));

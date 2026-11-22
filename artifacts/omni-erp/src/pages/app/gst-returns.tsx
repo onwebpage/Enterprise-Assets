@@ -6,12 +6,16 @@ import { cn } from '@/lib/utils';
 import { useGSTPermissions } from '@/hooks/useGSTReturns';
 import OverviewTab from '@/components/app/gst-returns/OverviewTab';
 import ReturnsTable from '@/components/app/gst-returns/ReturnsTable';
+import ReturnBuilder from '@/components/app/gst-returns/ReturnBuilder';
+import PortalIntegrationPanel from '@/components/app/gst-returns/PortalIntegrationPanel';
 
-type Tab = 'overview' | 'returns';
+type Tab = 'overview' | 'returns' | 'builder' | 'portal';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'returns',  label: 'Returns' },
+  { id: 'builder',  label: 'Generate JSON' },
+  { id: 'portal',   label: 'Portal Integration' },
 ];
 
 export default function GSTReturnsPage() {
@@ -41,7 +45,7 @@ export default function GSTReturnsPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">GST Returns</h1>
             <p className="text-sm text-white/40 mt-1">
-              Prepare, manage, and file GSTR-1, GSTR-3B, GSTR-9 and other GST returns
+              Prepare GSTR-1 and GSTR-3B returns, validate source records, and review portal integration readiness
             </p>
           </div>
           {perms?.canCreate && (
@@ -84,6 +88,8 @@ export default function GSTReturnsPage() {
             <OverviewTab onNavigate={() => setActiveTab('returns')} />
           )}
           {activeTab === 'returns' && <ReturnsTable />}
+          {activeTab === 'builder' && <ReturnBuilder />}
+          {activeTab === 'portal' && <PortalIntegrationPanel />}
         </motion.div>
       </div>
     </AppLayout>

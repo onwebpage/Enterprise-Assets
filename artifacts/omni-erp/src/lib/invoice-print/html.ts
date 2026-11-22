@@ -4,7 +4,6 @@
  * preview and sent to the browser's print dialog, so what is previewed is what
  * prints. Page size and orientation come from CSS `@page`.
  */
-import { encodeQr, qrToSvg } from './qr';
 import {
   INVOICE_PRINT_FORMAT_SPECS,
   type InvoicePrintFormat,
@@ -26,13 +25,9 @@ function esc(value: unknown): string {
   ));
 }
 
-function qrSvg(model: InvoicePrintModel): string {
-  if (!model.upi) return '';
-  try {
-    return qrToSvg(encodeQr(model.upi.uri));
-  } catch {
-    return ''; // payload too long for a QR code — the UPI ID is still printed as text
-  }
+function qrImage(model: InvoicePrintModel): string {
+  const data = model.payment?.qrDataUrl ?? '';
+  return /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(data) ? `<img src="${data}" alt="Organization provided UPI QR code">` : '';
 }
 
 /** `@page` rule for a receipt whose content is `contentHeightPx` tall, so it prints as one continuous page. */
@@ -112,6 +107,7 @@ function sheetCss(format: 'a4' | 'a5', model: InvoicePrintModel): string {
   .notes { padding: ${a5 ? '1.5mm 2.5mm' : '2.5mm 3.5mm'}; background: #f8fafc; border-left: 0.7mm solid #cbd5e1; }
   .pay { display: flex; align-items: center; gap: ${a5 ? '2.5mm' : '4mm'}; flex-shrink: 0; ${a5 ? '' : 'margin-top: 5mm; padding: 3mm; border: 0.2mm solid #cbd5e1; border-radius: 1.5mm;'} }
   .pay svg { width: ${a5 ? '21mm' : '30mm'}; height: ${a5 ? '21mm' : '30mm'}; flex-shrink: 0; display: block; }
+  .payment-qr img { width: ${a5 ? '21mm' : '30mm'}; height: ${a5 ? '21mm' : '30mm'}; object-fit: contain; display: block; }
   .pay-amount { font-size: ${a5 ? '9.5pt' : '12pt'}; font-weight: 800; }
   .pay-text { min-width: 0; overflow-wrap: anywhere; ${a5 ? 'max-width: 38mm;' : ''} }
   .foot { margin-top: ${a5 ? '1.5mm' : '8mm'}; padding-top: ${a5 ? '1mm' : '3mm'}; border-top: 0.2mm solid #e2e8f0; color: #64748b; font-size: ${a5 ? '6.5pt' : '7.5pt'}; display: flex; justify-content: space-between; gap: 6mm; }
@@ -169,7 +165,7 @@ function sheetBody(format: 'a4' | 'a5', model: InvoicePrintModel, brandLogo: str
         <tr>
           <td class="idx">${line.index}</td>
           <td class="wrap">${esc(line.description)}</td>
-          <td class="num">${esc(line.quantity)}</td>
+          <td class="num">${esc([line.quantity, line.unit].filter(Boolean).join(' '))}</td>
           <td class="num">${esc(line.unitPrice)}</td>
           <td class="num">${esc(line.amount)}</td>
         </tr>`).join('');
@@ -177,7 +173,7 @@ function sheetBody(format: 'a4' | 'a5', model: InvoicePrintModel, brandLogo: str
   const totalRows = [
     `<tr><td>Subtotal</td><td class="num">${esc(model.subtotal)}</td></tr>`,
     model.discount && `<tr><td>Discount</td><td class="num">${esc(model.discount)}</td></tr>`,
-    model.discount && model.taxRows.length > 0 && `<tr class="rule"><td>Taxable amount</td><td class="num">${esc(model.taxableAmount)}</td></tr>`,
+    model.taxRows.length > 0 && `<tr class="rule"><td>Taxable amount</td><td class="num">${esc(model.taxableAmount)}</td></tr>`,
     ...model.taxRows.map((row) => `<tr><td>${esc(row.label)}</td><td class="num">${esc(row.amount)}</td></tr>`),
     `<tr class="grand"><td>Grand total</td><td class="num">${esc(model.grandTotal)}</td></tr>`,
     `<tr><td>Amount paid</td><td class="num">${esc(model.amountPaid)}</td></tr>`,
@@ -195,15 +191,18 @@ function sheetBody(format: 'a4' | 'a5', model: InvoicePrintModel, brandLogo: str
   const notes = model.notes ? `
         <div class="notes keep"><div class="label">Notes &amp; terms</div><div class="wrap">${esc(model.notes)}</div></div>` : '';
 
-  const qr = qrSvg(model);
-  const pay = model.upi ? `
+  const qr = qrImage(model);
+  const pay = model.payment ? `
       <div class="pay keep">
-        ${qr}
+        ${qr ? `<div class="payment-qr">${qr}</div>` : ''}
         <div class="pay-text">
-          <div class="label">Scan to pay with any UPI app</div>
-          <div class="pay-amount">${esc(model.upi.amount)}</div>
-          <div class="muted">UPI ID: ${esc(model.upi.id)}</div>
-          ${a5 ? '' : `<div class="muted">Payee: ${esc(model.upi.payee)}</div>`}
+          <div class="label">Scan &amp; Pay</div>
+          ${model.payment.upiId ? `<div class="muted">UPI ID: ${esc(model.payment.upiId)}</div>` : ''}
+          ${model.payment.accountHolderName ? `<div class="muted">Account holder: ${esc(model.payment.accountHolderName)}</div>` : ''}
+          ${model.payment.bankName ? `<div class="muted">Bank: ${esc(model.payment.bankName)}</div>` : ''}
+          ${model.payment.accountNumber ? `<div class="muted">Account number: ${esc(model.payment.accountNumber)}</div>` : ''}
+          ${model.payment.ifscCode ? `<div class="muted">IFSC: ${esc(model.payment.ifscCode)}</div>` : ''}
+          ${model.payment.instructions ? `<div class="muted wrap">${esc(model.payment.instructions)}</div>` : ''}
         </div>
       </div>` : '';
 
@@ -293,13 +292,13 @@ function thermalBody(model: InvoicePrintModel): string {
   const items = model.lines.map((line) => `
     <div class="item">
       <div class="wrap">${esc(line.description)}</div>
-      <div class="item-row"><span>${esc(line.quantity)} × ${esc(line.unitPrice)}</span><span>${esc(line.amount)}</span></div>
+      <div class="item-row"><span>${esc([line.quantity, line.unit].filter(Boolean).join(' '))} × ${esc(line.unitPrice)}</span><span>${esc(line.amount)}</span></div>
     </div>`).join('');
 
   const totals: Array<[string, string]> = [
     ['Subtotal', model.subtotal],
     ['Discount', model.discount],
-    ...(model.discount && model.taxRows.length > 0 ? [['Taxable amount', model.taxableAmount] as [string, string]] : []),
+    ...(model.taxRows.length > 0 ? [['Taxable amount', model.taxableAmount] as [string, string]] : []),
     ...model.taxRows.map((row) => [row.label, row.amount] as [string, string]),
   ];
 
@@ -311,13 +310,18 @@ function thermalBody(model: InvoicePrintModel): string {
       payment.amount,
     ] as [string, string]), 'kv small amounts')}` : '';
 
-  const qr = qrSvg(model);
-  const pay = model.upi ? `
+  const qr = qrImage(model);
+  const pay = model.payment ? `
     <hr class="rule">
     <div class="keep c">
-      <div class="b">SCAN TO PAY ${esc(model.upi.amount)}</div>
-      ${qr ? `<div class="qr">${qr}</div>` : ''}
-      <div class="small wrap">UPI: ${esc(model.upi.id)}</div>
+      <div class="b">SCAN &amp; PAY</div>
+      ${qr ? `<div class="payment-qr">${qr}</div>` : ''}
+      ${model.payment.upiId ? `<div class="small wrap">UPI: ${esc(model.payment.upiId)}</div>` : ''}
+      ${model.payment.accountHolderName ? `<div class="small wrap">Account holder: ${esc(model.payment.accountHolderName)}</div>` : ''}
+      ${model.payment.bankName ? `<div class="small wrap">Bank: ${esc(model.payment.bankName)}</div>` : ''}
+      ${model.payment.accountNumber ? `<div class="small wrap">Account number: ${esc(model.payment.accountNumber)}</div>` : ''}
+      ${model.payment.ifscCode ? `<div class="small wrap">IFSC: ${esc(model.payment.ifscCode)}</div>` : ''}
+      ${model.payment.instructions ? `<div class="small wrap">${esc(model.payment.instructions)}</div>` : ''}
     </div>` : '';
 
   const notes = model.notes ? `

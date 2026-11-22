@@ -1,9 +1,11 @@
 import {
-  pgTable, serial, text, integer, timestamp, numeric, boolean,
+  pgTable, serial, text, integer, timestamp, numeric, boolean, uniqueIndex, index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { organizations } from "./organizations";
 import { users } from "./users";
+import { jsonb } from "drizzle-orm/pg-core";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -16,7 +18,7 @@ export type GSTReturnType = (typeof GST_RETURN_TYPES)[number];
 export const GST_RETURN_STATUSES = ["draft", "pending", "filed", "overdue", "revised"] as const;
 export type GSTReturnStatus = (typeof GST_RETURN_STATUSES)[number];
 
-export const GST_ENTRY_TYPES = ["b2b", "b2c_large", "b2c_small", "export", "import", "rcm", "nil_exempt", "other"] as const;
+export const GST_ENTRY_TYPES = ["b2b", "b2c_large", "b2c_small", "export", "import", "rcm", "nil_exempt", "other", "credit_note", "debit_note", "amendment_b2b", "amendment_b2c"] as const;
 export type GSTEntryType = (typeof GST_ENTRY_TYPES)[number];
 
 export const TDS_ENTRY_TYPES = ["tds", "tcs"] as const;
@@ -99,15 +101,66 @@ export const gstReturnEntries = pgTable("gst_return_entries", {
   uqc:            text("uqc"),
   quantity:       numeric("quantity", { precision: 15, scale: 4 }),
   taxRate:        numeric("tax_rate", { precision: 8, scale: 4 }),
+  cessRate:       numeric("cess_rate", { precision: 8, scale: 4 }),
   taxableValue:   numeric("taxable_value", { precision: 15, scale: 2 }).notNull().default("0"),
   cgstAmount:     numeric("cgst_amount",   { precision: 15, scale: 2 }).notNull().default("0"),
   sgstAmount:     numeric("sgst_amount",   { precision: 15, scale: 2 }).notNull().default("0"),
   igstAmount:     numeric("igst_amount",   { precision: 15, scale: 2 }).notNull().default("0"),
   cessAmount:     numeric("cess_amount",   { precision: 15, scale: 2 }).notNull().default("0"),
   totalTax:       numeric("total_tax",     { precision: 15, scale: 2 }).notNull().default("0"),
+  originalInvoiceNumber: text("original_invoice_number"),
+  originalInvoiceDate: text("original_invoice_date"),
+  originalPeriod: text("original_period"),
   notes:          text("notes"),
   createdAt:      timestamp("created_at").notNull().defaultNow(),
 });
+
+/** Immutable snapshots of generated, validated return exports. */
+export const gstReturnGenerations = pgTable("gst_return_generations", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  returnType: text("return_type").notNull(),
+  period: text("period").notNull(), // YYYY-MM
+  gstin: text("gstin").notNull(),
+  schemaVersion: text("schema_version").notNull(),
+  payload: jsonb("payload").notNull(),
+  summary: jsonb("summary").notNull(),
+  generatedBy: integer("generated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** Provider-specific GST credentials are encrypted as a single opaque bundle. */
+export const gstPortalIntegrations = pgTable("gst_portal_integrations", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  gstin: text("gstin").notNull(),
+  providerName: text("provider_name").notNull(),
+  credentialsEncrypted: text("credentials_encrypted").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({ orgUnique: uniqueIndex("gst_portal_integrations_org_unique").on(table.orgId) }));
+
+/** Local audit trail for attempted provider operations; no credential material is stored here. */
+export const gstPortalOperations = pgTable("gst_portal_operations", {
+  id: serial("id").primaryKey(),
+  orgId: integer("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  generationId: integer("generation_id").notNull().references(() => gstReturnGenerations.id, { onDelete: "cascade" }),
+  returnType: text("return_type").notNull(),
+  period: text("period").notNull(),
+  gstin: text("gstin").notNull(),
+  status: text("status").notNull(),
+  providerReferenceId: text("provider_reference_id"),
+  providerMessage: text("provider_message"),
+  requestDigest: text("request_digest").notNull(),
+  attemptedBy: integer("attempted_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  orgHistory: index("gst_portal_operations_org_created_idx").on(table.orgId, table.createdAt),
+  oneActiveUpload: uniqueIndex("gst_portal_operations_one_active_upload_idx").on(table.orgId, table.generationId)
+    .where(sql`${table.status} in ('pending', 'processing', 'verification_required', 'uploaded', 'filed')`),
+}));
 
 /**
  * tds_entries — TDS (Tax Deducted at Source) / TCS (Tax Collected at Source) records.
@@ -213,11 +266,15 @@ export const insertGSTReturnEntrySchema = z.object({
   uqc:           z.string().max(10).nullable().optional(),
   quantity:      z.string().regex(/^\d+(\.\d{1,4})?$/, "Must be a non-negative number").nullable().optional(),
   taxRate:       z.string().regex(/^\d+(\.\d{1,4})?$/, "Must be a non-negative number").nullable().optional(),
+  cessRate:      z.string().regex(/^\d+(\.\d{1,4})?$/, "Must be a non-negative number").nullable().optional(),
   taxableValue:  amountStr.optional().default("0"),
   cgstAmount:    amountStr.optional().default("0"),
   sgstAmount:    amountStr.optional().default("0"),
   igstAmount:    amountStr.optional().default("0"),
   cessAmount:    amountStr.optional().default("0"),
+  originalInvoiceNumber: z.string().trim().max(50).nullable().optional(),
+  originalInvoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  originalPeriod: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
   notes:         z.string().max(500).nullable().optional(),
 });
 export const updateGSTReturnEntrySchema = insertGSTReturnEntrySchema.partial();
@@ -263,6 +320,7 @@ export const updateTaxPaymentSchema = insertTaxPaymentSchema.partial();
 export type TaxRate          = typeof taxRates.$inferSelect;
 export type GSTReturn        = typeof gstReturns.$inferSelect;
 export type GSTReturnEntry   = typeof gstReturnEntries.$inferSelect;
+export type GSTReturnGeneration = typeof gstReturnGenerations.$inferSelect;
 export type TDSEntry         = typeof tdsEntries.$inferSelect;
 export type TaxPayment       = typeof taxPayments.$inferSelect;
 export type InsertTaxRate        = z.infer<typeof insertTaxRateSchema>;

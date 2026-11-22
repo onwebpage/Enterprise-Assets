@@ -43,6 +43,41 @@
       "when": 1788547204000,
       "tag": "0005_user_payment_status",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795300000000,
+      "tag": "0006_product_invoice_uom",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795300001000,
+      "tag": "0007_organization_payment_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795300002000,
+      "tag": "0008_gst_return_generations",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795300003000,
+      "tag": "0009_gst_return_document_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795300004000,
+      "tag": "0010_gst_portal_integration",
+      "breakpoints": true
     }
   ]
 }
