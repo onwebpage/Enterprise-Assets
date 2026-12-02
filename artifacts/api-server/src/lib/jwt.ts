@@ -1,7 +1,16 @@
 import jwt, { type SignOptions } from "jsonwebtoken";
 
-const JWT_SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
+const DEVELOPMENT_JWT_SECRET = "dev-secret-change-in-production";
 const JWT_EXPIRES_IN = "24h";
+
+export function resolveJwtSecret(sessionSecret: string | undefined, nodeEnv: string | undefined): string {
+  if (nodeEnv === "production" && (!sessionSecret || sessionSecret === DEVELOPMENT_JWT_SECRET)) {
+    throw new Error("A non-default SESSION_SECRET must be configured in production.");
+  }
+  return sessionSecret || DEVELOPMENT_JWT_SECRET;
+}
+
+const JWT_SECRET = resolveJwtSecret(process.env.SESSION_SECRET, process.env.NODE_ENV);
 
 export interface JwtPayload {
   userId: number;

@@ -57,6 +57,7 @@ Super-admin credentials are stored as bcrypt hashes in the configured database. 
 
 - `SUPABASE_DATABASE_URL` — Supabase PostgreSQL connection used by the application
 - `SESSION_SECRET` — used for JWT signing
+- Production must use a stable, non-default `SESSION_SECRET`; rotating it invalidates existing user and admin sessions.
 - `POWERBI_ENCRYPTION_KEY` — server-only key used to encrypt stored Power BI client secrets
 - `INTEGRATION_ENCRYPTION_KEY` — server-only key used to encrypt social media access and refresh tokens
 

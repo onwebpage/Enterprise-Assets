@@ -16,6 +16,7 @@ import { signToken } from "../lib/jwt";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { validateRegistrationDetails } from "./registrationValidation";
 
 const router = Router();
 
@@ -39,55 +40,24 @@ function authUser(user: typeof users.$inferSelect, roleName = "User") {
 // POST /api/auth/register
 router.post("/register", async (req, res) => {
   try {
+    const validation = validateRegistrationDetails(req.body);
+    if (!validation.success) {
+      res.status(400).json({ success: false, error: validation.error });
+      return;
+    }
+
     const {
-      email,
+      email: normalizedEmail,
       password,
-      firstName,
-      lastName,
-      companyName,
-    } = req.body as {
-      email?: string;
-      password?: string;
-      firstName?: string;
-      lastName?: string;
-      companyName?: string;
-    };
-
-    const normalizedEmail = email?.trim().toLowerCase();
-    const normalizedFirstName = firstName?.trim();
-    const normalizedLastName = lastName?.trim();
-    const normalizedCompanyName = companyName?.trim();
-
-    if (!normalizedEmail || !normalizedFirstName || !normalizedLastName || !password) {
-      res.status(400).json({
-        success: false,
-        error: "First name, last name, email, and password are required",
-      });
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      res.status(400).json({ success: false, error: "Enter a valid email address" });
-      return;
-    }
-
-    if (password.length < 8) {
-      res.status(400).json({
-        success: false,
-        error: "Password must be at least 8 characters",
-      });
-      return;
-    }
-
-    if (normalizedFirstName.length > 80 || normalizedLastName.length > 80) {
-      res.status(400).json({ success: false, error: "Names must be 80 characters or fewer" });
-      return;
-    }
+      firstName: normalizedFirstName,
+      lastName: normalizedLastName,
+      companyName: normalizedCompanyName,
+    } = validation.data;
 
     const existingUser = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, normalizedEmail))
+      .where(sql`lower(${users.email}) = ${normalizedEmail}`)
       .limit(1);
 
     if (existingUser.length > 0) {
@@ -194,11 +164,17 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "";
-    if (message.toLowerCase().includes("unique")) {
-      res.status(409).json({ success: false, error: "An account with this email already exists" });
-      return;
+    let databaseError: unknown = err;
+    while (databaseError && typeof databaseError === "object") {
+      const error = databaseError as { code?: unknown; constraint?: unknown; cause?: unknown };
+      if (error.code === "23505" && error.constraint === "users_email_unique") {
+        res.status(409).json({ success: false, error: "An account with this email already exists" });
+        return;
+      }
+      if (!error.cause || error.cause === databaseError) break;
+      databaseError = error.cause;
     }
+
     logger.error({ err }, "Registration failed");
     res.status(503).json({
       success: false,
