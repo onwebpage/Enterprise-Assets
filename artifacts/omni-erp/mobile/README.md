@@ -6,15 +6,15 @@ frontend: the same React app is built once more with `CAPACITOR_BUILD=1` into
 
 | Item | Value |
 |---|---|
-| App name | ZorvanI ERP |
+| App name | zorvanierp |
 | Package ID | `com.zorvani.erp` |
-| Web assets | `dist/android` (the website build in `dist/public` is untouched) |
+| Web assets | `dist/android`; the website build in `dist/public` includes `/downloads/zorvanierp.apk` |
 | Backend | `VITE_API_BASE_URL`, default `https://zorvanierp.in` |
 
 ## Build (Windows, PowerShell, from the repository root)
 
 ```powershell
-# First run: installs Capacitor, creates android/, builds a debug APK
+# Builds a debug APK at the repository root and adds it to the website build
 .\artifacts\omni-erp\mobile\setup-android.ps1
 
 # Release bundle for Google Play
@@ -36,7 +36,9 @@ Requirements: Node.js 22+, pnpm, JDK 21, Android Studio with SDK Platform 36.
 - `android/` — native sources copied into the generated project: `MainActivity.java`
   (insets, plugin registration), `NativePrintPlugin.java` (invoice printing), `signing.gradle`.
 - `android/res/` — launcher icons (all densities, adaptive + legacy) and splash screens, resized from the official logo `attached_assets/logo.png`. Regenerate these if the logo file changes.
-- `setup-android.ps1` — install, generate, customise, sync and build. Safe to re-run.
+- `setup-android.ps1` — install, generate, customise, sync and build. A debug build
+  copies `zorvanierp.apk` to the repository root and rebuilds the website so its
+  download button serves the exact APK that was just built. Safe to re-run.
 
 ## Push notifications
 

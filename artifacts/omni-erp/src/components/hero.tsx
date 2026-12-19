@@ -17,8 +17,10 @@ import {
   Bell,
   Search,
   Settings,
+  Download,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import { isNativeApp } from "@/lib/native";
 
 /* ─── Data ─────────────────────────────────────────────────────────── */
 const revenueData: { m: string; v: number }[] = [];
@@ -88,6 +90,16 @@ export function Hero() {
                 <Play className="w-4 h-4 fill-current" />
                 Book Demo
               </a>
+              {!isNativeApp && (
+                <a
+                  href="/downloads/zorvanierp.apk"
+                  download="zorvanierp.apk"
+                  className="bg-transparent hover:bg-white/[0.06] text-white border border-white/15 rounded-lg px-6 py-3.5 text-[15px] font-medium transition-colors inline-flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  Download Android APK
+                </a>
+              )}
             </div>
 
             <div className="mt-8 pt-8 border-t border-white/[0.06] flex items-center gap-12">

@@ -39,6 +39,13 @@ app.use("/api", router);
 const frontendDist = path.resolve(__dirname, "..", "..", "omni-erp", "dist", "public");
 
 if (fs.existsSync(frontendDist)) {
+  app.get('/downloads/zorvanierp.apk', (_req, res, next) => {
+    const apkPath = path.join(frontendDist, 'downloads', 'zorvanierp.apk');
+    if (!fs.existsSync(apkPath)) { next(); return; }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="zorvanierp.apk"');
+    res.sendFile(apkPath);
+  });
   app.use(express.static(frontendDist));
 
   // SPA fallback — send index.html for any non-API route so React Router works

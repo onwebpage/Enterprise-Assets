@@ -50,8 +50,8 @@ param(
   [string]$ApiUrl = 'https://zorvanierp.in',
   [ValidateSet('none', 'debug', 'release', 'all')]
   [string]$Build = 'debug',
-  [int]$VersionCode = 0,
-  [string]$VersionName = '',
+  [int]$VersionCode = 2,
+  [string]$VersionName = '1.0.1',
   [switch]$SkipInstall
 )
 
@@ -158,6 +158,12 @@ Copy-Item (Join-Path $MobileDir 'android\MainActivity.java')      (Join-Path $ja
 Copy-Item (Join-Path $MobileDir 'android\NativePrintPlugin.java') (Join-Path $javaDir 'NativePrintPlugin.java') -Force
 Write-Note 'MainActivity.java, NativePrintPlugin.java'
 
+# Keep the installed launcher label aligned with capacitor.config.json.
+$stringsPath = Join-Path $AndroidDir 'app\src\main\res\values\strings.xml'
+$strings = [System.IO.File]::ReadAllText($stringsPath)
+$strings = [regex]::Replace($strings, '<string name="(app_name|title_activity_main)">[^<]*</string>', '<string name="$1">zorvanierp</string>')
+Save-Text $stringsPath $strings
+
 # 3b. Release signing from environment variables.
 Copy-Item (Join-Path $MobileDir 'android\signing.gradle') (Join-Path $AndroidDir 'app\signing.gradle') -Force
 $appGradlePath = Join-Path $AndroidDir 'app\build.gradle'
@@ -227,8 +233,27 @@ $gradlew = Join-Path $AndroidDir 'gradlew.bat'
 if ($Build -eq 'debug' -or $Build -eq 'all') {
   Write-Step 'Building debug APK'
   Invoke-Tool $gradlew @('assembleDebug') | Out-Null
-  Write-Host "`n    Debug APK:   $(Join-Path $AndroidDir 'app\build\outputs\apk\debug\app-debug.apk')" -ForegroundColor Green
+  $builtApk = Join-Path $AndroidDir 'app\build\outputs\apk\debug\app-debug.apk'
+  $downloadApk = Join-Path $RepoRoot 'zorvanierp.apk'
+  try {
+    Copy-Item $builtApk $downloadApk -Force
+  } catch {
+    # Windows can keep a memory-mapped section open after Vite reads the APK.
+    # Renaming the old file frees the stable path for the new build.
+    if (-not (Test-Path $downloadApk)) { throw }
+    $oldName = 'zorvanierp-' + [guid]::NewGuid().ToString('N') + '.old.apk'
+    Rename-Item -LiteralPath $downloadApk -NewName $oldName
+    Copy-Item $builtApk $downloadApk
+    Remove-Item -LiteralPath (Join-Path $RepoRoot $oldName) -ErrorAction SilentlyContinue
+  }
+  Write-Host "`n    Debug APK:   $downloadApk" -ForegroundColor Green
   Write-Note 'Install on a connected device:  adb install -r <path above>'
+
+  # Publish the exact APK that was just built at /downloads/zorvanierp.apk.
+  Set-Location $RepoRoot
+  Write-Step 'Building the website with its Android download'
+  Invoke-Tool pnpm @('--filter', '@workspace/omni-erp', 'run', 'build') | Out-Null
+  Set-Location $AndroidDir
 }
 
 if ($Build -eq 'release' -or $Build -eq 'all') {

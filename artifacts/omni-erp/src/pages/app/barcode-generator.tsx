@@ -5,6 +5,7 @@ import AppLayout from "@/components/app/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useInvProducts } from "@/hooks/useInventory";
+import { isNativeApp, printHtmlNatively } from "@/lib/native";
 
 type Format = "CODE128" | "EAN13" | "EAN8" | "UPC";
 const formats: Format[] = ["CODE128", "EAN13", "EAN8", "UPC"];
@@ -49,11 +50,17 @@ export default function BarcodeGenerator() {
     await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Could not render PNG.")); });
     const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight; canvas.getContext("2d")?.drawImage(image, 0, 0); canvas.toBlob(blob => { if (blob) { const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${name}.png`; a.click(); URL.revokeObjectURL(url); } }, "image/png");
   };
-  const print = (items: Item[]) => {
+  const print = async (items: Item[]) => {
     try {
       const docs = items.map((item, i) => `<div class="label"><div>${item.label.replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[ch]!) )}</div>${renderSvg(item.value, format, width, height)}</div>`).join("");
+      const html = `<!doctype html><title>Barcode labels</title><style>body{font:12px Arial;display:flex;flex-wrap:wrap;gap:12px}.label{border:1px dashed #aaa;padding:12px;text-align:center;break-inside:avoid}svg{display:block;max-width:100%;margin:6px auto}@media print{.label{border:0}}</style>${docs}`;
+      if (isNativeApp) {
+        await printHtmlNatively({ html, jobName: 'Barcode labels', paper: 'a4' });
+        setError("");
+        return;
+      }
       const popup = window.open("", "_blank", "width=800,height=600"); if (!popup) throw new Error("Allow pop-ups to print barcode labels.");
-      popup.document.write(`<!doctype html><title>Barcode labels</title><style>body{font:12px Arial;display:flex;flex-wrap:wrap;gap:12px}.label{border:1px dashed #aaa;padding:12px;text-align:center;break-inside:avoid}svg{display:block;max-width:100%;margin:6px auto}@media print{.label{border:0}}</style>${docs}<script>window.onload=()=>window.print()<\/script>`); popup.document.close(); setError("");
+      popup.document.write(`${html}<script>window.onload=()=>window.print()<\/script>`); popup.document.close(); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to prepare print labels."); }
   };
   const field = "border-white/[0.1] bg-white/[0.04] text-white";

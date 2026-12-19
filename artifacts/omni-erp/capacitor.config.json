@@ -1,6 +1,6 @@
 {
   "appId": "com.zorvani.erp",
-  "appName": "ZorvanI ERP",
+  "appName": "zorvanierp",
   "webDir": "dist/android",
   "backgroundColor": "#050816",
   "server": {

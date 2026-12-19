@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
@@ -23,6 +24,7 @@ const basePath = process.env.BASE_PATH ?? '/';
 // Components import it through the @assets alias; this plugin also publishes the
 // same file at /logo.png for link previews (og:image), without keeping a copy.
 const brandLogoPath = path.resolve(import.meta.dirname, '..', '..', 'attached_assets', 'logo.png');
+const androidApkPath = path.resolve(import.meta.dirname, '..', '..', 'zorvanierp.apk');
 function brandLogoPlugin(): Plugin {
   return {
     name: 'zorvani-brand-logo',
@@ -42,12 +44,40 @@ function brandLogoPlugin(): Plugin {
 // for the Capacitor implementation. Normal web builds never touch Capacitor.
 const isCapacitorBuild = process.env.CAPACITOR_BUILD === '1';
 
+function androidDownloadPlugin(): Plugin {
+  function serveApk(_req: IncomingMessage, res: ServerResponse) {
+    if (!fs.existsSync(androidApkPath)) {
+      res.statusCode = 404;
+      res.end('APK is not built yet.');
+      return;
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="zorvanierp.apk"');
+    fs.createReadStream(androidApkPath).pipe(res);
+  }
+  return {
+    name: 'zorvani-android-download',
+    configureServer(server) {
+      server.middlewares.use('/downloads/zorvanierp.apk', serveApk);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/downloads/zorvanierp.apk', serveApk);
+    },
+    generateBundle() {
+      if (isCapacitorBuild) return; // The installer must never contain another copy of itself.
+      if (!fs.existsSync(androidApkPath)) throw new Error('Build the Android APK before building the website.');
+      this.emitFile({ type: 'asset', fileName: 'downloads/zorvanierp.apk', source: fs.readFileSync(androidApkPath) });
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
     brandLogoPlugin(),
+    androidDownloadPlugin(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
