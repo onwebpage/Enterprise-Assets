@@ -1523,18 +1523,6 @@
                         "ECOM_URP2B"
                       ]
                     },
-                    "tos": {
-                      "description": "Type of Supply",
-                      "type": "string",
-                      "enum": [
-                        "G",
-                        "S"
-                      ]
-                    },
-                    "esup": {
-                      "description": "Supplies made through ECO u/s 52",
-                      "type": "string"
-                    },
                     "estin": {
                       "description": "GSTIN/UID of the E-commerce Supplier taxpayer",
                       "$ref": "#/definitions/ctin"

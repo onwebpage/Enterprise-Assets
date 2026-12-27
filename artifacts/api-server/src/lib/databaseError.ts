@@ -9,7 +9,7 @@ export function isDatabaseUnavailable(error: unknown): boolean {
       "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "ETIMEDOUT", "EHOSTUNREACH",
       "57P01", "57P02", "57P03", "53300", "08000", "08001", "08003", "08004", "08006",
     ].includes(value.code)) return true;
-    if (value.code === "XX000" && typeof value.message === "string" && /tenant or user not found/i.test(value.message)) return true;
+    if (value.code === "XX000" && typeof value.message === "string" && /tenant(?:\s+or\s+|\/)user\b.*not found/i.test(value.message)) return true;
     current = value.cause;
   }
   return false;
