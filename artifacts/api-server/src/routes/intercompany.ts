@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
+import { nextJournalNumber } from "../lib/journalNumber";
 import { resolveRoleModulePermissions } from "../lib/rbac";
 
 const router = Router();
@@ -157,6 +158,14 @@ async function ensureOpenForOrg(orgId: number, date: string) {
   }
 }
 
+async function ensureOpenForOrgTx(tx: any, orgId: number, date: string) {
+  const [period] = await tx.select({ status: financialPeriods.status })
+    .from(financialPeriods)
+    .where(and(eq(financialPeriods.orgId, orgId), lte(financialPeriods.startDate, date), gte(financialPeriods.endDate, date)))
+    .orderBy(desc(financialPeriods.id)).for("share").limit(1);
+  if (period && period.status !== "open") throw new Error("The intercompany period is closed");
+}
+
 async function validateCompany(id: number) {
   const [company] = await db.select({ id: organizations.id, name: organizations.name, status: organizations.status })
     .from(organizations).where(eq(organizations.id, id)).limit(1);
@@ -177,28 +186,22 @@ async function nextTransactionNumber(tx: any = db) {
   return `IC-${String(max + 1).padStart(4, "0")}`;
 }
 
-async function nextEntryNumber(orgId: number, tx: any) {
-  const [row] = await tx.select({ max: sql<string>`max(${journalEntries.entryNumber})` })
-    .from(journalEntries).where(eq(journalEntries.orgId, orgId));
-  const max = row?.max ? parseInt(row.max.replace(/^JE-0*/, "") || "0", 10) : 0;
-  return `JE-${String(max + 1).padStart(4, "0")}`;
-}
+
 
 async function updateAccountBalance(tx: any, accountId: number, debit: number, credit: number) {
   const [account] = await tx.select({
-    id: chartOfAccounts.id, balance: chartOfAccounts.balance, normalBalance: chartOfAccounts.normalBalance,
+    id: chartOfAccounts.id, normalBalance: chartOfAccounts.normalBalance,
   }).from(chartOfAccounts).where(eq(chartOfAccounts.id, accountId)).limit(1);
   if (!account) throw new Error("An account referenced by the transaction no longer exists");
-  const current = parseFloat(account.balance ?? "0");
-  const balance = account.normalBalance === "Debit" ? current + debit - credit : current + credit - debit;
-  await tx.update(chartOfAccounts).set({ balance: balance.toFixed(2), updatedAt: new Date() }).where(eq(chartOfAccounts.id, accountId));
+  const change = account.normalBalance === "Debit" ? debit - credit : credit - debit;
+  await tx.update(chartOfAccounts).set({ balance: sql`${chartOfAccounts.balance} + ${change}`, updatedAt: new Date() }).where(eq(chartOfAccounts.id, accountId));
 }
 
 async function createJournalEntry(tx: any, values: {
   orgId: number; date: string; memo: string; reference: string | null;
   createdBy: number; debitAccountId: number; creditAccountId: number; amount: string;
 }) {
-  const entryNumber = await nextEntryNumber(values.orgId, tx);
+  const entryNumber = await nextJournalNumber(tx, values.orgId);
   const [entry] = await tx.insert(journalEntries).values({
     orgId: values.orgId,
     entryNumber,
@@ -555,6 +558,12 @@ router.post("/transactions/:id/post", requirePermission("finance", "edit"), asyn
     await ensureOpenForOrg(transaction.toOrgId, transaction.transactionDate);
     const amount = Number(transaction.amount).toFixed(2);
     const result = await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ status: intercompanyTransactions.status, updatedAt: intercompanyTransactions.updatedAt })
+        .from(intercompanyTransactions).where(eq(intercompanyTransactions.id, id)).for("update").limit(1);
+      if (!locked || locked.status !== "draft" || locked.updatedAt.getTime() !== transaction.updatedAt.getTime())
+        throw new Error("Intercompany transaction changed; reload before posting");
+      await ensureOpenForOrgTx(tx, transaction.fromOrgId, transaction.transactionDate);
+      await ensureOpenForOrgTx(tx, transaction.toOrgId, transaction.transactionDate);
       const fromEntry = await createJournalEntry(tx, {
           orgId: transaction.fromOrgId, date: transaction.transactionDate, reference: transaction.reference,
           createdBy: req.user!.userId, debitAccountId: relationship.fromDueFromAccountId,
@@ -603,6 +612,12 @@ router.post("/transactions/:id/eliminate", requirePermission("finance", "edit"),
     await ensureOpenForOrg(transaction.toOrgId, transaction.transactionDate);
     const amount = Number(transaction.amount).toFixed(2);
     const result = await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ status: intercompanyTransactions.status, updatedAt: intercompanyTransactions.updatedAt })
+        .from(intercompanyTransactions).where(eq(intercompanyTransactions.id, id)).for("update").limit(1);
+      if (!locked || !["posted", "settled"].includes(locked.status) || locked.updatedAt.getTime() !== transaction.updatedAt.getTime())
+        throw new Error("Intercompany transaction changed; reload before elimination");
+      await ensureOpenForOrgTx(tx, transaction.fromOrgId, transaction.transactionDate);
+      await ensureOpenForOrgTx(tx, transaction.toOrgId, transaction.transactionDate);
       const fromEntry = await createJournalEntry(tx, {
           orgId: transaction.fromOrgId, date: transaction.transactionDate, reference: `ELIM-${transaction.transactionNumber}`,
           createdBy: req.user!.userId, debitAccountId: transaction.fromSettlementAccountId,

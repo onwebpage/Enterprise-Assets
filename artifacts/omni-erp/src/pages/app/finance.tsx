@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   ArrowRightLeft,
+  Building2,
   BookOpen,
   CalendarClock,
   CheckCircle2,
@@ -30,6 +31,8 @@ import IntercompanyTab from "@/components/app/finance/IntercompanyTab";
 import MultiCurrencyTab from "@/components/app/finance/MultiCurrencyTab";
 import FinancialControlsTab from "@/components/app/finance/FinancialControlsTab";
 import FinanceCommandCenter from "@/components/app/finance/FinanceCommandCenter";
+import AdvancedAccountingTab from "@/components/app/finance/AdvancedAccountingTab";
+import SubledgerControlsTab from "@/components/app/finance/SubledgerControlsTab";
 
 const tabs = [
   { value: "overview", label: "Overview", icon: ReceiptText },
@@ -44,6 +47,8 @@ const tabs = [
   { value: "intercompany", label: "Intercompany", icon: ArrowLeftRight },
   { value: "multi-currency", label: "Multi-Currency", icon: ArrowRightLeft },
   { value: "controls", label: "Financial Controls", icon: ShieldCheck },
+  { value: "advanced", label: "Advanced Accounting", icon: Building2 },
+  { value: "subledger", label: "AP/AR Controls", icon: ReceiptText },
 ];
 
 function LinkedModuleCard({
@@ -141,6 +146,8 @@ export default function Finance() {
           <TabsContent value="intercompany" className="mt-4"><IntercompanyTab /></TabsContent>
           <TabsContent value="multi-currency" className="mt-4"><MultiCurrencyTab /></TabsContent>
           <TabsContent value="controls" className="mt-4"><FinancialControlsTab /></TabsContent>
+          <TabsContent value="advanced" className="mt-4"><AdvancedAccountingTab /></TabsContent>
+          <TabsContent value="subledger" className="mt-4"><SubledgerControlsTab /></TabsContent>
         </Tabs>
       </div>
     </AppLayout>

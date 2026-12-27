@@ -16,6 +16,7 @@ import { signToken } from "../lib/jwt";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { isDatabaseUnavailable } from "../lib/databaseError";
 import { validateRegistrationDetails } from "./registrationValidation";
 
 const router = Router();
@@ -269,7 +270,11 @@ router.post("/login", async (req, res) => {
       },
     });
   } catch (err) {
-    logger.error({ err, email: typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : undefined }, "Login failed");
+    logger.error({ err }, "Login failed");
+    if (isDatabaseUnavailable(err)) {
+      res.status(503).json({ success: false, error: "Sign-in is temporarily unavailable because the account database cannot be reached. Please try again later." });
+      return;
+    }
     res.status(500).json({ success: false, error: "Internal server error" });
   }
 });

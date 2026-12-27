@@ -112,8 +112,10 @@ cd lib/db && pnpm run schema:power-bi
 
 - Chart of Accounts (CoA)
 - General Ledger (Journal Entries, posting, running balance)
+- Advanced Financial Accounting (universal journal, parallel GAAP ledgers, approvals, accrual rules, consolidation snapshots, close monitoring; see [workflow and rollout notes](docs/advanced-financial-accounting.md))
 - Accounts Receivable (invoices, payments)
 - Accounts Payable (bills, payments)
+- Advanced AP/AR controls (digital invoice intake, matching, payment proposals, risk, collections, dunning, allocation, subledger posting, reconciliation; see [workflow and rollout notes](docs/advanced-ap-ar.md))
 - Advanced Treasury Management (cash accounts, daily positions, 30-day liquidity forecasts, payment/collection workflows, and authorized inter-account transfers)
 - Organizations, Branches, Departments
 - Users, Roles, Permissions (RBAC)

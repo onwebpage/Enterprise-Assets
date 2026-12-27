@@ -18,6 +18,8 @@ import {
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
 import { resolveRoleModulePermissions } from "../lib/rbac";
+import { cents, formatCents } from "../lib/accountingMath";
+import { mutateSubledgerPayment, PaymentMutationError } from "../lib/safePaymentMutation";
 
 const router = Router();
 router.use(requireAuth);
@@ -477,111 +479,48 @@ router.post("/payments", requirePermission(MODULE, "create"), async (req: AuthRe
     const orgId = req.user!.orgId!;
     const data  = parsed.data;
 
-    const [bill] = await db.select().from(apBills)
-      .where(and(eq(apBills.id, data.billId), eq(apBills.orgId, orgId))).limit(1);
-    if (!bill) { res.status(422).json({ success: false, error: "Bill not found" }); return; }
-    if (bill.status === "void") { res.status(409).json({ success: false, error: "Cannot apply payment to a voided bill" }); return; }
-
-    const paymentAmt = parseFloat(data.amount);
-    const newPaid    = parseFloat(bill.amountPaid) + paymentAmt;
-    const total      = parseFloat(bill.totalAmount);
-
-    if (newPaid > total + 0.001) {
-      res.status(409).json({ success: false, error: `Payment of ${data.amount} exceeds remaining balance of ${(total - parseFloat(bill.amountPaid)).toFixed(2)}` });
-      return;
-    }
-
-    const newStatus = newPaid >= total - 0.001 ? "paid" : "partial";
-
-    const [payment] = await db.insert(apPayments).values({
-      orgId, billId: data.billId, vendorId: bill.vendorId,
-      paymentDate: data.paymentDate, amount: paymentAmt.toFixed(2),
-      method: data.method ?? "bank_transfer", reference: data.reference ?? null,
-      notes: data.notes ?? null, createdBy: req.user!.userId,
-    }).returning();
-
-    await db.update(apBills)
-      .set({ amountPaid: newPaid.toFixed(2), status: newStatus, updatedAt: new Date() })
-      .where(eq(apBills.id, data.billId));
+    const payment = await db.transaction(async (tx) => {
+      const [bill] = await tx.select().from(apBills)
+        .where(and(eq(apBills.id, data.billId), eq(apBills.orgId, orgId))).for("update").limit(1);
+      if (!bill) throw new Error("Bill not found");
+      if (["draft", "void", "paid"].includes(bill.status)) throw new Error("Bill is not payable");
+      const paymentAmt = cents(data.amount);
+      const newPaid = cents(bill.amountPaid) + paymentAmt;
+      if (paymentAmt <= 0n || newPaid > cents(bill.totalAmount)) throw new Error("Payment exceeds remaining balance or is zero");
+      const [inserted] = await tx.insert(apPayments).values({
+        orgId, billId: data.billId, vendorId: bill.vendorId,
+        paymentDate: data.paymentDate, amount: formatCents(paymentAmt),
+        method: data.method ?? "bank_transfer", reference: data.reference ?? null,
+        notes: data.notes ?? null, createdBy: req.user!.userId,
+      }).returning();
+      await tx.update(apBills)
+        .set({ amountPaid: formatCents(newPaid), status: newPaid === cents(bill.totalAmount) ? "paid" : "partial", updatedAt: new Date() })
+        .where(eq(apBills.id, data.billId));
+      return inserted;
+    });
 
     res.status(201).json({ success: true, data: payment });
-  } catch {
-    res.status(500).json({ success: false, error: "Failed to record payment" });
+  } catch (error) {
+    res.status(error instanceof Error && /not found|not payable|exceeds/.test(error.message) ? 409 : 500).json({ success: false, error: error instanceof Error ? error.message : "Failed to record payment" });
   }
 });
 
 // PUT /ap/payments/:id
 router.put("/payments/:id", requirePermission(MODULE, "edit"), async (req: AuthRequest, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) { res.status(400).json({ success: false, error: "Invalid id" }); return; }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ success: false, error: "Invalid id" }); return; }
   const parsed = updateAPPaymentSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ success: false, error: "Validation failed", details: parsed.error.issues });
-    return;
-  }
-  try {
-    const orgId = req.user!.orgId!;
-    const [existing] = await db.select().from(apPayments)
-      .where(and(eq(apPayments.id, id), eq(apPayments.orgId, orgId))).limit(1);
-    if (!existing) { res.status(404).json({ success: false, error: "Payment not found" }); return; }
-
-    const data = parsed.data;
-    const updatePayload: Record<string, any> = {};
-    if (data.paymentDate) updatePayload.paymentDate = data.paymentDate;
-    if (data.method)      updatePayload.method      = data.method;
-    if (data.reference !== undefined) updatePayload.reference = data.reference;
-    if (data.notes !== undefined)     updatePayload.notes     = data.notes;
-
-    if (data.amount && data.amount !== existing.amount) {
-      const [bill] = await db.select().from(apBills).where(eq(apBills.id, existing.billId)).limit(1);
-      if (bill) {
-        const delta   = parseFloat(data.amount) - parseFloat(existing.amount);
-        const newPaid = parseFloat(bill.amountPaid) + delta;
-        const total   = parseFloat(bill.totalAmount);
-        if (newPaid > total + 0.001) {
-          res.status(409).json({ success: false, error: "Adjusted amount exceeds bill total" });
-          return;
-        }
-        const newStatus = newPaid >= total - 0.001 ? "paid" : newPaid > 0 ? "partial" : "received";
-        await db.update(apBills)
-          .set({ amountPaid: Math.max(0, newPaid).toFixed(2), status: newStatus, updatedAt: new Date() })
-          .where(eq(apBills.id, existing.billId));
-        updatePayload.amount = parseFloat(data.amount).toFixed(2);
-      }
-    }
-
-    const [updated] = await db.update(apPayments).set(updatePayload).where(eq(apPayments.id, id)).returning();
-    res.json({ success: true, data: updated });
-  } catch {
-    res.status(500).json({ success: false, error: "Failed to update payment" });
-  }
+  if (!parsed.success) { res.status(422).json({ success: false, error: "Validation failed", details: parsed.error.issues }); return; }
+  try { res.json({ success: true, data: await mutateSubledgerPayment("ap", req, id, parsed.data) }); }
+  catch (error) { res.status(error instanceof PaymentMutationError ? error.status : 500).json({ success: false, error: error instanceof PaymentMutationError ? error.message : "Failed to update payment" }); }
 });
 
-// DELETE /ap/payments/:id  (reverses amountPaid on bill)
+// DELETE /ap/payments/:id
 router.delete("/payments/:id", requirePermission(MODULE, "delete"), async (req: AuthRequest, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) { res.status(400).json({ success: false, error: "Invalid id" }); return; }
-  try {
-    const orgId = req.user!.orgId!;
-    const [existing] = await db.select().from(apPayments)
-      .where(and(eq(apPayments.id, id), eq(apPayments.orgId, orgId))).limit(1);
-    if (!existing) { res.status(404).json({ success: false, error: "Payment not found" }); return; }
-
-    const [bill] = await db.select().from(apBills).where(eq(apBills.id, existing.billId)).limit(1);
-    if (bill) {
-      const newPaid   = Math.max(0, parseFloat(bill.amountPaid) - parseFloat(existing.amount));
-      const total     = parseFloat(bill.totalAmount);
-      const newStatus = bill.status === "void" ? "void" : newPaid <= 0 ? "received" : newPaid < total ? "partial" : "paid";
-      await db.update(apBills)
-        .set({ amountPaid: newPaid.toFixed(2), status: newStatus, updatedAt: new Date() })
-        .where(eq(apBills.id, existing.billId));
-    }
-
-    await db.delete(apPayments).where(eq(apPayments.id, id));
-    res.json({ success: true, data: { id } });
-  } catch {
-    res.status(500).json({ success: false, error: "Failed to delete payment" });
-  }
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ success: false, error: "Invalid id" }); return; }
+  try { res.json({ success: true, data: await mutateSubledgerPayment("ap", req, id, null) }); }
+  catch (error) { res.status(error instanceof PaymentMutationError ? error.status : 500).json({ success: false, error: error instanceof PaymentMutationError ? error.message : "Failed to delete payment" }); }
 });
 
 export default router;

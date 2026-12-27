@@ -1,6 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { ensureAuthSchema } from "./lib/ensureSchema";
+import { ensureAdvancedFinanceSchema } from "./lib/advancedFinanceSchema";
+import { ensureAdvancedApArSchema } from "./lib/advancedApArSchema";
 
 const rawPort = process.env["PORT"];
 
@@ -19,6 +21,8 @@ if (Number.isNaN(port) || port <= 0) {
 async function start() {
   try {
     await ensureAuthSchema();
+    await ensureAdvancedFinanceSchema();
+    await ensureAdvancedApArSchema();
     app.listen(port, (err) => {
       if (err) {
         logger.error({ err }, "Error listening on port");

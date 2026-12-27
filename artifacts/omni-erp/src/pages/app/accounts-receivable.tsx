@@ -8,10 +8,11 @@ import { formatINR } from '@/lib/currency';
 import CustomersTab from '@/components/app/ar/CustomersTab';
 import InvoicesTab from '@/components/app/ar/InvoicesTab';
 import PaymentsTab from '@/components/app/ar/PaymentsTab';
+import AdvancedApArWorkflows from '@/components/app/finance/AdvancedApArWorkflows';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type Tab = 'overview' | 'customers' | 'invoices' | 'payments';
+type Tab = 'overview' | 'customers' | 'invoices' | 'payments' | 'advanced';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'customers', label: 'Customers' },
   { id: 'invoices',  label: 'Invoices'  },
   { id: 'payments',  label: 'Payments'  },
+  { id: 'advanced',  label: 'Advanced AR' },
 ];
 
 // ── Overview Tab ──────────────────────────────────────────────────────────────
@@ -234,6 +236,7 @@ export default function AccountsReceivable() {
           {activeTab === 'customers' && <CustomersTab />}
           {activeTab === 'invoices'  && <InvoicesTab />}
           {activeTab === 'payments'  && <PaymentsTab />}
+          {activeTab === 'advanced' && <AdvancedApArWorkflows mode="ar" canCreate={!!perms?.canCreate} canEdit={!!perms?.canEdit} />}
         </motion.div>
       </div>
     </AppLayout>

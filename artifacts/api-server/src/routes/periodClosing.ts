@@ -9,10 +9,12 @@ import {
   yearEndClosings,
   roles,
   permissions,
+  pool,
 } from "@workspace/db";
 import { z } from "zod";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
+import { nextJournalNumber } from "../lib/journalNumber";
 import { resolveRoleModulePermissions } from "../lib/rbac";
 
 const router = Router();
@@ -83,7 +85,11 @@ async function countDraftEntries(req: AuthRequest, startDate: string, endDate: s
       gte(journalEntries.date, startDate),
       lte(journalEntries.date, endDate),
     ));
-  return row?.count ?? 0;
+  const advanced = req.user!.orgId === null ? 0 : await pool.query(
+    "SELECT count(*)::int AS count FROM finance_advanced_entries WHERE org_id=$1 AND status<>'posted' AND entry_date BETWEEN $2::date AND $3::date",
+    [req.user!.orgId, startDate, endDate],
+  );
+  return (row?.count ?? 0) + (advanced === 0 ? 0 : advanced.rows[0].count);
 }
 
 async function countEntries(req: AuthRequest, startDate: string, endDate: string) {
@@ -94,16 +100,28 @@ async function countEntries(req: AuthRequest, startDate: string, endDate: string
       gte(journalEntries.date, startDate),
       lte(journalEntries.date, endDate),
     ));
-  return row?.count ?? 0;
+  const advanced = req.user!.orgId === null ? 0 : await pool.query(
+    "SELECT count(*)::int AS count FROM finance_advanced_entries WHERE org_id=$1 AND entry_date BETWEEN $2::date AND $3::date",
+    [req.user!.orgId, startDate, endDate],
+  );
+  return (row?.count ?? 0) + (advanced === 0 ? 0 : advanced.rows[0].count);
 }
 
-async function nextEntryNumber(orgId: number | null, tx: any = db) {
-  const [row] = await tx.select({ max: sql<string>`max(${journalEntries.entryNumber})` })
-    .from(journalEntries)
-    .where(orgId === null ? isNull(journalEntries.orgId) : eq(journalEntries.orgId, orgId));
-  const max = row?.max ? parseInt(row.max.replace(/^JE-0*/, "") || "0", 10) : 0;
-  return `JE-${String(max + 1).padStart(4, "0")}`;
+async function closeExceptions(req: AuthRequest, startDate: string, endDate: string) {
+  if (req.user!.orgId === null) return { intercompany: 0, revaluations: 0, accruals: 0 };
+  const countIfPresent = async (query: string, params: unknown[]) => {
+    try { const result = await pool.query(query, params); return result.rows[0].count as number; }
+    catch (error: any) { if (error?.code === "42P01") return 0; throw error; }
+  };
+  const [intercompany, revaluations, accruals] = await Promise.all([
+    countIfPresent("SELECT count(*)::int AS count FROM intercompany_transactions WHERE (from_org_id=$1 OR to_org_id=$1) AND transaction_date BETWEEN $2 AND $3 AND status IN ('posted','settled')", [req.user!.orgId, startDate, endDate]),
+    countIfPresent("SELECT count(*)::int AS count FROM currency_revaluation_runs WHERE org_id=$1 AND valuation_date BETWEEN $2 AND $3 AND status='draft'", [req.user!.orgId, startDate, endDate]),
+    countIfPresent("SELECT count(*)::int AS count FROM finance_accrual_rules WHERE org_id=$1 AND active=true AND next_date <= $3::date AND (end_date IS NULL OR next_date<=end_date)", [req.user!.orgId, startDate, endDate]),
+  ]);
+  return { intercompany, revaluations, accruals };
 }
+
+
 
 // Period locks are intentionally resolved by date so existing Finance modules
 // can continue working without a second period identifier in every request.
@@ -290,6 +308,12 @@ async function changePeriodStatus(req: AuthRequest, res: any, status: "soft_clos
     if (status === "closed" && await countDraftEntries(req, period.startDate, period.endDate)) {
       res.status(409).json({ success: false, error: "Post or remove all draft journal entries before closing this period" }); return;
     }
+    if (status === "closed") {
+      const exceptions = await closeExceptions(req, period.startDate, period.endDate);
+      if (exceptions.intercompany || exceptions.revaluations || exceptions.accruals) {
+        res.status(409).json({ success: false, error: `Resolve ${exceptions.intercompany} intercompany transactions, ${exceptions.revaluations} draft revaluations, and ${exceptions.accruals} due accrual rules before closing this period` }); return;
+      }
+    }
     const [updated] = await db.update(financialPeriods).set({
       status,
       closedAt: status === "closed" ? new Date() : null,
@@ -333,6 +357,19 @@ router.post("/periods/:id/year-end-close", requirePermission("finance", "create"
     if (period.status !== "open" && period.status !== "soft_closed") { res.status(409).json({ success: false, error: "This period is already closed" }); return; }
     if (await countDraftEntries(req, period.startDate, period.endDate)) {
       res.status(409).json({ success: false, error: "Post or remove all draft journal entries before year-end closing" }); return;
+    }
+    const exceptions = await closeExceptions(req, period.startDate, period.endDate);
+    if (exceptions.intercompany || exceptions.revaluations || exceptions.accruals) {
+      res.status(409).json({ success: false, error: "Resolve intercompany transactions, draft revaluations, and due accrual rules before year-end closing" }); return;
+    }
+    if (req.user!.orgId !== null) {
+      const advanced = await pool.query(
+        "SELECT count(*)::int AS count FROM finance_advanced_entries WHERE org_id=$1 AND status='posted' AND entry_date BETWEEN $2::date AND $3::date",
+        [req.user!.orgId, period.startDate, period.endDate],
+      );
+      if (advanced.rows[0].count > 0) {
+        res.status(409).json({ success: false, error: "This period has parallel-ledger activity. Prepare and post year-end entries in Advanced Accounting for each ledger, then close the period." }); return;
+      }
     }
     const [existingClosing] = await db.select({ id: yearEndClosings.id }).from(yearEndClosings).where(eq(yearEndClosings.periodId, id)).limit(1);
     if (existingClosing) { res.status(409).json({ success: false, error: "This period already has a completed year-end closing" }); return; }
@@ -402,7 +439,7 @@ router.post("/periods/:id/year-end-close", requirePermission("finance", "create"
     }
 
     const result = await db.transaction(async (tx) => {
-      const entryNumber = await nextEntryNumber(req.user!.orgId, tx);
+      const entryNumber = await nextJournalNumber(tx, req.user!.orgId);
       const [header] = await tx.insert(journalEntries).values({
         orgId: req.user!.orgId,
         entryNumber,

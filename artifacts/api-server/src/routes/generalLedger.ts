@@ -17,6 +17,8 @@ import {
   chartOfAccounts,
   permissions,
   roles,
+  auditLogs,
+  financialPeriods,
 } from "@workspace/db";
 import {
   insertJournalEntrySchema,
@@ -26,6 +28,8 @@ import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
 import { resolveRoleModulePermissions } from "../lib/rbac";
 import { assertPostingDateOpen } from "./periodClosing";
+import { nextJournalNumber } from "../lib/journalNumber";
+import { cents, formatCents } from "../lib/accountingMath";
 
 const router = Router();
 router.use(requireAuth);
@@ -48,22 +52,9 @@ function coaOrgScope(req: AuthRequest) {
     : sql`${chartOfAccounts.orgId} is null`;
 }
 
-/** Generate the next entry number: JE-NNNN scoped to org. */
-async function nextEntryNumber(orgId: number | null): Promise<string> {
-  const [row] = await db
-    .select({ max: sql<string>`max(${journalEntries.entryNumber})` })
-    .from(journalEntries)
-    .where(
-      orgId !== null
-        ? eq(journalEntries.orgId, orgId)
-        : sql`${journalEntries.orgId} is null`,
-    );
-
-  const maxNum = row?.max
-    ? parseInt(row.max.replace(/^JE-0*/, "") || "0", 10)
-    : 0;
-
-  return `JE-${String(maxNum + 1).padStart(4, "0")}`;
+function inJournalScope(req: AuthRequest, entry: { orgId: number | null; branchId: number | null }) {
+  return entry.orgId === req.user!.orgId &&
+    (!req.user!.branchId || entry.branchId === null || entry.branchId === req.user!.branchId);
 }
 
 /** Fetch full JE with joined lines + account info. */
@@ -136,16 +127,11 @@ router.get("/journal-entries", requirePermission("finance", "view"), async (req:
     // If filtering by accountId, restrict to JEs that have a line for that account
     if (accountId && !isNaN(parseInt(accountId))) {
       const accId = parseInt(accountId);
-      const rows = await db
+      const matchingEntries = db
         .selectDistinct({ jeId: journalEntryLines.journalEntryId })
         .from(journalEntryLines)
         .where(eq(journalEntryLines.accountId, accId));
-      const jeIdsForAccount = rows.map((r) => r.jeId);
-      if (jeIdsForAccount.length === 0) {
-        res.json({ success: true, data: [], total: 0, page, limit, totalPages: 0 });
-        return;
-      }
-      filters.push(inArray(journalEntries.id, jeIdsForAccount));
+      filters.push(inArray(journalEntries.id, matchingEntries));
     }
 
     const where = and(...filters);
@@ -263,12 +249,25 @@ router.get("/account-entries", requirePermission("finance", "view"), async (req:
     const sumCreditInRange = parseFloat(netRow?.sumCredit ?? "0");
     const currentBalance   = parseFloat(account.balance ?? "0");
 
-    // opening balance = current - net effect of lines in range
-    let openingBalance: number;
-    if (account.normalBalance === "Debit") {
-      openingBalance = currentBalance - (sumDebitInRange - sumCreditInRange);
-    } else {
-      openingBalance = currentBalance - (sumCreditInRange - sumDebitInRange);
+    const effect = (debit: number, credit: number) =>
+      account.normalBalance === "Debit" ? debit - credit : credit - debit;
+    const postedFilters = [eq(journalEntries.status, "posted"), orgScope(req)];
+    const [allPosted] = await db.select({
+      debit: sql<string>`coalesce(sum(${journalEntryLines.debit}), '0')`,
+      credit: sql<string>`coalesce(sum(${journalEntryLines.credit}), '0')`,
+    }).from(journalEntryLines)
+      .innerJoin(journalEntries, and(eq(journalEntries.id, journalEntryLines.journalEntryId), ...postedFilters))
+      .where(eq(journalEntryLines.accountId, accId));
+    const seededBalance = currentBalance - effect(Number(allPosted.debit), Number(allPosted.credit));
+    let openingBalance = seededBalance;
+    if (dateFrom) {
+      const [beforeRange] = await db.select({
+        debit: sql<string>`coalesce(sum(${journalEntryLines.debit}), '0')`,
+        credit: sql<string>`coalesce(sum(${journalEntryLines.credit}), '0')`,
+      }).from(journalEntryLines)
+        .innerJoin(journalEntries, and(eq(journalEntries.id, journalEntryLines.journalEntryId), ...postedFilters, sql`${journalEntries.date} < ${dateFrom}`))
+        .where(eq(journalEntryLines.accountId, accId));
+      openingBalance += effect(Number(beforeRange.debit), Number(beforeRange.credit));
     }
 
     // Count total lines
@@ -301,7 +300,7 @@ router.get("/account-entries", requirePermission("finance", "view"), async (req:
         and(eq(journalEntries.id, journalEntryLines.journalEntryId), ...jeFilters),
       )
       .where(eq(journalEntryLines.accountId, accId))
-      .orderBy(asc(journalEntries.date), asc(journalEntries.id), asc(journalEntryLines.sequence))
+      .orderBy(asc(journalEntries.date), asc(journalEntries.id), asc(journalEntryLines.sequence), asc(journalEntryLines.id))
       .limit(limit)
       .offset(offset);
 
@@ -309,10 +308,10 @@ router.get("/account-entries", requirePermission("finance", "view"), async (req:
     let runningBalance = openingBalance;
     if (offset > 0) {
       // Get the net change of all lines BEFORE this page
-      const [carryRow] = await db
+      const previousLines = db
         .select({
-          sumDebit:  sql<string>`coalesce(sum(${journalEntryLines.debit}),  '0')`,
-          sumCredit: sql<string>`coalesce(sum(${journalEntryLines.credit}), '0')`,
+          debit: journalEntryLines.debit,
+          credit: journalEntryLines.credit,
         })
         .from(journalEntryLines)
         .innerJoin(
@@ -320,15 +319,13 @@ router.get("/account-entries", requirePermission("finance", "view"), async (req:
           and(eq(journalEntries.id, journalEntryLines.journalEntryId), ...jeFilters),
         )
         .where(eq(journalEntryLines.accountId, accId))
-        .orderBy(asc(journalEntries.date), asc(journalEntries.id), asc(journalEntryLines.sequence))
-        .limit(offset);
-      const cd = parseFloat((carryRow as any)?.sumDebit  ?? "0");
-      const cc = parseFloat((carryRow as any)?.sumCredit ?? "0");
-      if (account.normalBalance === "Debit") {
-        runningBalance = openingBalance + (cd - cc);
-      } else {
-        runningBalance = openingBalance + (cc - cd);
-      }
+        .orderBy(asc(journalEntries.date), asc(journalEntries.id), asc(journalEntryLines.sequence), asc(journalEntryLines.id))
+        .limit(offset).as("previous_lines");
+      const [carryRow] = await db.select({
+        debit: sql<string>`coalesce(sum(${previousLines.debit}), '0')`,
+        credit: sql<string>`coalesce(sum(${previousLines.credit}), '0')`,
+      }).from(previousLines);
+      runningBalance += effect(Number(carryRow.debit), Number(carryRow.credit));
     }
 
     // Attach running balance to each line
@@ -347,7 +344,7 @@ router.get("/account-entries", requirePermission("finance", "view"), async (req:
       success: true,
       account,
       openingBalance,
-      closingBalance: currentBalance,
+      closingBalance: openingBalance + effect(sumDebitInRange, sumCreditInRange),
       totalDebitInRange:  sumDebitInRange,
       totalCreditInRange: sumCreditInRange,
       data:       linesWithBalance,
@@ -376,8 +373,7 @@ router.get("/journal-entries/:id", requirePermission("finance", "view"), async (
       return;
     }
     // Scope check
-    const { orgId } = req.user!;
-    if (orgId !== null && je.orgId !== null && je.orgId !== orgId) {
+    if (!inJournalScope(req, je)) {
       res.status(404).json({ success: false, error: "Journal entry not found" });
       return;
     }
@@ -413,16 +409,18 @@ router.post("/journal-entries", requirePermission("finance", "create"), async (r
   }
 
   // Compute totals
-  const totalDebit  = lines.reduce((s, l) => s + parseFloat(l.debit  ?? "0"), 0);
-  const totalCredit = lines.reduce((s, l) => s + parseFloat(l.credit ?? "0"), 0);
+  const totalDebit  = lines.reduce((s, l) => s + cents(l.debit ?? "0"), 0n);
+  const totalCredit = lines.reduce((s, l) => s + cents(l.credit ?? "0"), 0n);
 
   try {
     await assertPostingDateOpen(req, date);
-    const entryNumber = await nextEntryNumber(orgId);
-
-    const [header] = await db
-      .insert(journalEntries)
-      .values({
+    const header = await db.transaction(async (tx) => {
+      const accountIds = [...new Set(lines.map((line) => line.accountId))];
+      const accounts = await tx.select({ id: chartOfAccounts.id }).from(chartOfAccounts)
+        .where(and(inArray(chartOfAccounts.id, accountIds), coaOrgScope(req) as any, eq(chartOfAccounts.status, "active")));
+      if (accounts.length !== accountIds.length) throw new Error("All lines must use active accounts in this company");
+      const entryNumber = await nextJournalNumber(tx, orgId);
+      const [created] = await tx.insert(journalEntries).values({
         orgId,
         branchId: req.user!.branchId ?? null,
         entryNumber,
@@ -430,25 +428,20 @@ router.post("/journal-entries", requirePermission("finance", "create"), async (r
         reference: reference ?? null,
         memo,
         status: "draft",
-        totalDebit:  totalDebit.toFixed(2),
-        totalCredit: totalCredit.toFixed(2),
-        createdBy: (userId as any) ?? null,
-      })
-      .returning();
-
-    // Insert lines
-    if (lines.length > 0) {
-      await db.insert(journalEntryLines).values(
-        lines.map((l, i) => ({
-          journalEntryId: header.id,
-          accountId:      l.accountId,
-          description:    l.description ?? null,
-          debit:          l.debit  ?? "0",
-          credit:         l.credit ?? "0",
-          sequence:       l.sequence ?? i,
-        })),
-      );
-    }
+        totalDebit: formatCents(totalDebit),
+        totalCredit: formatCents(totalCredit),
+        createdBy: userId,
+      }).returning();
+      await tx.insert(journalEntryLines).values(lines.map((line, i) => ({
+        journalEntryId: created.id,
+        accountId: line.accountId,
+        description: line.description ?? null,
+        debit: line.debit ?? "0",
+        credit: line.credit ?? "0",
+        sequence: line.sequence ?? i,
+      })));
+      return created;
+    });
 
     const full = await fetchJEWithLines(header.id);
     res.status(201).json({ success: true, data: full });
@@ -480,8 +473,7 @@ router.put("/journal-entries/:id", requirePermission("finance", "edit"), async (
       return;
     }
 
-    const { orgId } = req.user!;
-    if (orgId !== null && existing.orgId !== null && existing.orgId !== orgId) {
+    if (!inJournalScope(req, existing)) {
       res.status(404).json({ success: false, error: "Journal entry not found" });
       return;
     }
@@ -508,33 +500,36 @@ router.put("/journal-entries/:id", requirePermission("finance", "edit"), async (
       }
     }
 
-    const totalDebit  = lines.reduce((s, l) => s + parseFloat(l.debit  ?? "0"), 0);
-    const totalCredit = lines.reduce((s, l) => s + parseFloat(l.credit ?? "0"), 0);
+    const totalDebit  = lines.reduce((s, l) => s + cents(l.debit ?? "0"), 0n);
+    const totalCredit = lines.reduce((s, l) => s + cents(l.credit ?? "0"), 0n);
 
-    // Delete existing lines, re-insert
-    await db.delete(journalEntryLines).where(eq(journalEntryLines.journalEntryId, id));
-
-    await db.update(journalEntries).set({
-      date,
-      reference: reference ?? null,
-      memo,
-      totalDebit:  totalDebit.toFixed(2),
-      totalCredit: totalCredit.toFixed(2),
-      updatedAt: new Date(),
-    }).where(eq(journalEntries.id, id));
-
-    if (lines.length > 0) {
-      await db.insert(journalEntryLines).values(
-        lines.map((l, i) => ({
-          journalEntryId: id,
-          accountId:      l.accountId,
-          description:    l.description ?? null,
-          debit:          l.debit  ?? "0",
-          credit:         l.credit ?? "0",
-          sequence:       l.sequence ?? i,
-        })),
-      );
-    }
+    await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(journalEntries)
+        .where(eq(journalEntries.id, id)).for("update").limit(1);
+      if (!locked || locked.status !== "draft" || !inJournalScope(req, locked))
+        throw new Error("Journal entry is no longer an editable draft");
+      const accountIds = [...new Set(lines.map((line) => line.accountId))];
+      const accounts = await tx.select({ id: chartOfAccounts.id }).from(chartOfAccounts)
+        .where(and(inArray(chartOfAccounts.id, accountIds), coaOrgScope(req) as any, eq(chartOfAccounts.status, "active")));
+      if (accounts.length !== accountIds.length) throw new Error("All lines must use active accounts in this company");
+      await tx.delete(journalEntryLines).where(eq(journalEntryLines.journalEntryId, id));
+      await tx.update(journalEntries).set({
+        date,
+        reference: reference ?? null,
+        memo,
+        totalDebit: formatCents(totalDebit),
+        totalCredit: formatCents(totalCredit),
+        updatedAt: new Date(),
+      }).where(eq(journalEntries.id, id));
+      await tx.insert(journalEntryLines).values(lines.map((line, i) => ({
+        journalEntryId: id,
+        accountId: line.accountId,
+        description: line.description ?? null,
+        debit: line.debit ?? "0",
+        credit: line.credit ?? "0",
+        sequence: line.sequence ?? i,
+      })));
+    });
 
     const full = await fetchJEWithLines(id);
     res.json({ success: true, data: full });
@@ -560,8 +555,7 @@ router.post("/journal-entries/:id/post", requirePermission("finance", "edit"), a
       return;
     }
 
-    const { orgId } = req.user!;
-    if (orgId !== null && existing.orgId !== null && existing.orgId !== orgId) {
+    if (!inJournalScope(req, existing)) {
       res.status(404).json({ success: false, error: "Journal entry not found" });
       return;
     }
@@ -576,60 +570,53 @@ router.post("/journal-entries/:id/post", requirePermission("finance", "edit"), a
       return;
     }
 
-    // Fetch lines
-    const lines = await db
-      .select()
-      .from(journalEntryLines)
-      .where(eq(journalEntryLines.journalEntryId, id));
-
-    if (lines.length < 2) {
-      res.status(422).json({ success: false, error: "A journal entry must have at least 2 lines" });
-      return;
-    }
-
-    const totalDebit  = lines.reduce((s, l) => s + parseFloat(l.debit  ?? "0"), 0);
-    const totalCredit = lines.reduce((s, l) => s + parseFloat(l.credit ?? "0"), 0);
-
-    if (Math.abs(totalDebit - totalCredit) > 0.005) {
-      res.status(422).json({
-        success: false,
-        error: `Entry is not balanced: debits (${totalDebit.toFixed(2)}) ≠ credits (${totalCredit.toFixed(2)})`,
-      });
-      return;
-    }
-
-    // Update account balances for each line
-    for (const line of lines) {
-      const [account] = await db
-        .select({ id: chartOfAccounts.id, balance: chartOfAccounts.balance, normalBalance: chartOfAccounts.normalBalance })
-        .from(chartOfAccounts)
-        .where(eq(chartOfAccounts.id, line.accountId))
-        .limit(1);
-
-      if (!account) continue;
-
-      const d = parseFloat(line.debit  ?? "0");
-      const c = parseFloat(line.credit ?? "0");
-      const currentBal = parseFloat(account.balance ?? "0");
-
-      let newBalance: number;
-      if (account.normalBalance === "Debit") {
-        newBalance = currentBal + d - c;
-      } else {
-        newBalance = currentBal + c - d;
+    await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(journalEntries)
+        .where(eq(journalEntries.id, id)).for("update").limit(1);
+      if (!locked || locked.status !== "draft") throw new Error("Entry is no longer a draft");
+      const [period] = await tx.select({ status: financialPeriods.status })
+        .from(financialPeriods)
+        .where(and(
+          req.user!.orgId === null ? isNull(financialPeriods.orgId) : eq(financialPeriods.orgId, req.user!.orgId),
+          lte(financialPeriods.startDate, locked.date),
+          gte(financialPeriods.endDate, locked.date),
+        )).orderBy(desc(financialPeriods.id)).for("share").limit(1);
+      if (period && period.status !== "open") throw new Error("The posting period is closed");
+      const lines = await tx.select().from(journalEntryLines)
+        .where(eq(journalEntryLines.journalEntryId, id));
+      if (lines.length < 2) throw new Error("A journal entry must have at least 2 lines");
+      let debits = 0n;
+      let credits = 0n;
+      for (const line of lines) {
+        const debit = cents(line.debit), credit = cents(line.credit);
+        if ((debit > 0n) === (credit > 0n)) throw new Error("Each line needs one positive debit or credit");
+        debits += debit;
+        credits += credit;
+        const [account] = await tx.select({ id: chartOfAccounts.id, normalBalance: chartOfAccounts.normalBalance })
+          .from(chartOfAccounts)
+          .where(and(eq(chartOfAccounts.id, line.accountId), eq(chartOfAccounts.status, "active"), coaOrgScope(req) as any))
+          .limit(1);
+        if (!account) throw new Error("All lines must use active accounts in this company");
+        const change = account.normalBalance === "Debit" ? debit - credit : credit - debit;
+        await tx.update(chartOfAccounts)
+          .set({ balance: sql`${chartOfAccounts.balance} + ${Number(change) / 100}`, updatedAt: new Date() })
+          .where(eq(chartOfAccounts.id, account.id));
       }
-
-      await db
-        .update(chartOfAccounts)
-        .set({ balance: newBalance.toFixed(2), updatedAt: new Date() })
-        .where(eq(chartOfAccounts.id, account.id));
-    }
-
-    // Mark as posted
-    await db
-      .update(journalEntries)
-      .set({ status: "posted", updatedAt: new Date() })
-      .where(eq(journalEntries.id, id));
+      if (debits !== credits) throw new Error("Debits and credits must balance exactly");
+      await tx.update(journalEntries).set({ status: "posted", totalDebit: formatCents(debits), totalCredit: formatCents(credits), updatedAt: new Date() })
+        .where(and(eq(journalEntries.id, id), eq(journalEntries.status, "draft")));
+      await tx.insert(auditLogs).values({
+        orgId: req.user!.orgId,
+        userId: req.user!.userId,
+        userEmail: req.user!.email,
+        userName: req.user!.email,
+        module: "finance",
+        action: "post",
+        entityType: "journal_entry",
+        entityId: id,
+        description: `Posted ${locked.entryNumber}`,
+      });
+    });
 
     const full = await fetchJEWithLines(id);
     res.json({ success: true, data: full });
@@ -1075,8 +1062,7 @@ router.delete("/journal-entries/:id", requirePermission("finance", "delete"), as
       return;
     }
 
-    const { orgId } = req.user!;
-    if (orgId !== null && existing.orgId !== null && existing.orgId !== orgId) {
+    if (!inJournalScope(req, existing)) {
       res.status(404).json({ success: false, error: "Journal entry not found" });
       return;
     }

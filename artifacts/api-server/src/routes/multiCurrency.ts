@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { requirePermission } from "../middlewares/requirePermission";
+import { nextJournalNumber } from "../lib/journalNumber";
 
 const router = Router();
 router.use(requireAuth);
@@ -87,18 +88,13 @@ async function nextRunNumber(tx: any = db) {
   const max = row?.max ? parseInt(row.max.replace(/^MC-REV-0*/, "") || "0", 10) : 0;
   return `MC-REV-${String(max + 1).padStart(4, "0")}`;
 }
-async function nextEntryNumber(orgId: number, tx: any) {
-  const [row] = await tx.select({ max: sql<string>`max(${journalEntries.entryNumber})` }).from(journalEntries).where(eq(journalEntries.orgId, orgId));
-  const max = row?.max ? parseInt(row.max.replace(/^JE-0*/, "") || "0", 10) : 0;
-  return `JE-${String(max + 1).padStart(4, "0")}`;
-}
+
 async function updateBalance(tx: any, accountId: number, debit: number, credit: number) {
-  const [account] = await tx.select({ balance: chartOfAccounts.balance, normalBalance: chartOfAccounts.normalBalance })
+  const [account] = await tx.select({ normalBalance: chartOfAccounts.normalBalance })
     .from(chartOfAccounts).where(eq(chartOfAccounts.id, accountId)).limit(1);
   if (!account) throw new Error("A revaluation account no longer exists");
-  const current = Number(account.balance ?? 0);
-  const next = account.normalBalance === "Debit" ? current + debit - credit : current + credit - debit;
-  await tx.update(chartOfAccounts).set({ balance: next.toFixed(2), updatedAt: new Date() }).where(eq(chartOfAccounts.id, accountId));
+  const change = account.normalBalance === "Debit" ? debit - credit : credit - debit;
+  await tx.update(chartOfAccounts).set({ balance: sql`${chartOfAccounts.balance} + ${change}`, updatedAt: new Date() }).where(eq(chartOfAccounts.id, accountId));
 }
 async function loadRun(req: AuthRequest, id: number) {
   const [run] = await db.select({
@@ -358,6 +354,9 @@ router.put("/revaluations/:id", requirePermission("Finance", "edit"), async (req
     const calculated = await calculateLines(parsed.data.lines);
     const total = round2(calculated.reduce((sum, line) => sum + line.gainLoss, 0));
     await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ status: currencyRevaluationRuns.status })
+        .from(currencyRevaluationRuns).where(eq(currencyRevaluationRuns.id, id)).for("update").limit(1);
+      if (!locked || locked.status !== "draft") throw new Error("Only draft revaluation runs can be edited");
       await tx.delete(currencyRevaluationLines).where(eq(currencyRevaluationLines.runId, id));
       await tx.insert(currencyRevaluationLines).values(calculated.map((line) => ({
         runId: id, accountId: line.accountId, currency: line.currency, foreignBalance: line.foreignBalance.toFixed(8),
@@ -401,12 +400,20 @@ router.post("/revaluations/:id/post", requirePermission("Finance", "edit"), asyn
     const total = round2(entryLines.reduce((sum, line) => sum + line.debit + line.credit, 0));
     if (total > 0) entryLines.push({ accountId: existing.gainLossAccountId, debit: round2(negativeLines.reduce((sum, line) => sum + Math.abs(Number(line.gainLoss)), 0)), credit: round2(positiveLines.reduce((sum, line) => sum + Number(line.gainLoss), 0)), description: `FX gain/loss — ${existing.runNumber}` });
     const result = await db.transaction(async (tx) => {
+      const [locked] = await tx.select({ status: currencyRevaluationRuns.status, updatedAt: currencyRevaluationRuns.updatedAt })
+        .from(currencyRevaluationRuns).where(eq(currencyRevaluationRuns.id, id)).for("update").limit(1);
+      if (!locked || locked.status !== "draft" || locked.updatedAt.getTime() !== existing.updatedAt.getTime())
+        throw new Error("Revaluation changed; reload before posting");
+      const [period] = await tx.select({ status: financialPeriods.status }).from(financialPeriods)
+        .where(and(eq(financialPeriods.orgId, existing.orgId), lte(financialPeriods.startDate, existing.valuationDate), gte(financialPeriods.endDate, existing.valuationDate)))
+        .orderBy(desc(financialPeriods.id)).for("share").limit(1);
+      if (period && period.status !== "open") throw new Error("The revaluation period is closed");
       let journalEntryId: number | null = null;
       if (total > 0) {
         const debitTotal = round2(entryLines.reduce((sum, line) => sum + line.debit, 0));
         const creditTotal = round2(entryLines.reduce((sum, line) => sum + line.credit, 0));
         const [entry] = await tx.insert(journalEntries).values({
-          orgId: existing.orgId, entryNumber: await nextEntryNumber(existing.orgId, tx), date: existing.valuationDate,
+          orgId: existing.orgId, entryNumber: await nextJournalNumber(tx, existing.orgId), date: existing.valuationDate,
           reference: existing.runNumber, memo: `Foreign currency revaluation ${existing.runNumber}`, status: "posted",
           totalDebit: debitTotal.toFixed(2), totalCredit: creditTotal.toFixed(2), createdBy: req.user!.userId,
         }).returning();
