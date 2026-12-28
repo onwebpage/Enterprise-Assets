@@ -1,3 +1,5 @@
+import SupportWorkspaceAdmin from '@/components/app/SupportWorkspaceAdmin';
+import LegalPoliciesAdmin from '@/components/app/LegalPoliciesAdmin';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminLayout from '@/components/app/AdminLayout';
@@ -1958,6 +1960,7 @@ const TABS = [
   { id: 'notifications',label: 'Notifications',     icon: Bell,              comp: NotificationsTab },
   { id: 'tickets',      label: 'Support Tickets',    icon: HeadphonesIcon,    comp: SupportTicketsTab },
   { id: 'health',       label: 'System Health',      icon: Activity,          comp: HealthTab },
+  { id: 'legal', label: 'Legal & Policies', icon: FileText, comp: LegalPoliciesAdmin },
   { id: 'settings',     label: 'Global Settings',    icon: Settings,          comp: GlobalSettingsTab },
 ] as const;
 

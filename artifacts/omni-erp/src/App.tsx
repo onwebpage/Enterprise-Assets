@@ -68,7 +68,7 @@ import ImageCompressor from '@/pages/app/image-compressor';
 import ExcelToPDF from '@/pages/app/excel-to-pdf';
 import PasswordGenerator from '@/pages/app/password-generator';
 import TimeZoneConverter from '@/pages/app/time-zone-converter';
-import { LegalPage } from '@/pages/legal';
+import { LegalPage, LegalDirectory } from '@/pages/legal';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -96,6 +96,9 @@ function AppRoutes() {
       <Route path="/legal/grievance-redressal"><LegalPage slug="grievance-redressal" /></Route>
       <Route path="/legal/intellectual-property"><LegalPage slug="intellectual-property" /></Route>
       <Route path="/legal/legal-notice-contact"><LegalPage slug="legal-notice-contact" /></Route>
+
+      <Route path="/legal" component={LegalDirectory} />
+      <Route path="/legal/:slug">{params => <LegalPage slug={params.slug} />}</Route>
 
       {/* Protected app routes */}
       <Route path="/app/dashboard">

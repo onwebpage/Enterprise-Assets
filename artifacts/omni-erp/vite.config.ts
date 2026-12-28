@@ -1,3 +1,4 @@
+import { legalPagesPlugin } from "./legal-pages-plugin";
 import fs from 'fs';
 import path from 'path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -74,6 +75,7 @@ function androidDownloadPlugin(): Plugin {
 export default defineConfig({
   base: basePath,
   plugins: [
+    legalPagesPlugin(path.resolve(import.meta.dirname)),
     react(),
     tailwindcss(),
     brandLogoPlugin(),

@@ -1,0 +1,10 @@
+const fs=require('fs');
+let p='artifacts/api-server/src/routes/admin.ts',s=fs.readFileSync(p,'utf8');
+s='import supportWorkspaceRouter from "./support-workspace";\n'+s;
+s=s.replace('const router = Router();','const router = Router();');
+s=s.replace('router.use(requireAdminAuth);','router.use(requireAdminAuth);\nrouter.use("/support-workspace", supportWorkspaceRouter);');
+fs.writeFileSync(p,s);
+p='artifacts/api-server/src/index.ts';s=fs.readFileSync(p,'utf8');
+s='import { ensureSupportWorkspaceSchema } from "./lib/support-workspace-schema";\nimport { startSupportEmailDelivery } from "./lib/support-email";\n'+s;
+s=s.replace('    await ensureAdvancedApArSchema();','    await ensureAdvancedApArSchema();\n    await ensureSupportWorkspaceSchema();\n    startSupportEmailDelivery();');
+fs.writeFileSync(p,s);

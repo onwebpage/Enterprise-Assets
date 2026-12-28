@@ -25,16 +25,15 @@ const footerLinks = {
     { label: "Blog", href: "#" },
     { label: "Case Studies", href: "#" },
     { label: "Webinars", href: "#" },
-    { label: "Support", href: "#" },
+    { label: "Support", href: "mailto:support@zorvanierp.in" },
   ],
   Company: [
     { label: "About Us", href: "#" },
     { label: "Careers", href: "#" },
-    { label: "Security", href: "#" },
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
+    { label: "Security", href: "/legal/information-security" },
+    { label: "Privacy Policy", href: "/legal/privacy-policy" },
+    { label: "Terms of Service", href: "/legal/terms-conditions" },
   ],
-  Legal: legalLinks.map((link) => ({ label: link.label, href: `/legal/${link.slug}` })),
 };
 
 export function Footer() {
@@ -91,6 +90,17 @@ export function Footer() {
             </div>
           ))}
         </div>
+
+        <nav aria-label="Legal & Policies" className="mb-12 border-t border-white/[0.05] pt-8">
+          <h3 className="mb-5 text-[13px] font-semibold uppercase tracking-wider text-white">
+            <Link href="/legal" className="hover:text-cyan-300">Legal & Policies</Link>
+          </h3>
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {legalLinks.map(link => <li key={link.slug}>
+              <Link href={"/legal/" + link.slug} className="text-[14px] text-slate-400 transition-colors hover:text-white">{link.label}</Link>
+            </li>)}
+          </ul>
+        </nav>
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-white/[0.05] flex flex-col md:flex-row items-center justify-between gap-4">

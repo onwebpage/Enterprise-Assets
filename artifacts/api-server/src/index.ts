@@ -1,3 +1,5 @@
+import { ensureSupportWorkspaceSchema } from "./lib/support-workspace-schema";
+import { startSupportEmailDelivery } from "./lib/support-email";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { ensureAuthSchema } from "./lib/ensureSchema";
@@ -23,6 +25,8 @@ async function start() {
     await ensureAuthSchema();
     await ensureAdvancedFinanceSchema();
     await ensureAdvancedApArSchema();
+    await ensureSupportWorkspaceSchema();
+    startSupportEmailDelivery();
     app.listen(port, (err) => {
       if (err) {
         logger.error({ err }, "Error listening on port");

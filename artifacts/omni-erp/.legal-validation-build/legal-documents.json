@@ -1,0 +1,920 @@
+{
+  "privacy-policy": {
+    "title": "Privacy Policy",
+    "eyebrow": "Your data, handled with care",
+    "summary": "This Privacy Policy explains how ZorvanI ERP collects, uses, stores, and protects personal information when you use the ZorvanI ERP platform, website, and related services.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Scope and definitions",
+        "paragraphs": [
+          "This policy applies to the ZorvanI ERP website, applications, APIs, support channels and related services. A Customer is an organization that subscribes to the services. A User is an individual authorized by a Customer to access its account.",
+          "Customer data entered into the platform is controlled by the Customer. ZorvanI ERP processes that data on the Customer's instructions to provide the Services."
+        ]
+      },
+      {
+        "heading": "2. Information we collect",
+        "paragraphs": [
+          "We collect account and contact information such as name, business email, phone number, organization, role, billing details, and authentication records. We collect usage information including sign-in events, device and browser details, feature activity, audit events, support interactions, and performance logs.",
+          "Customers may enter business records including customers, vendors, invoices, payments, inventory, employees, documents, workflow data, and integration credentials. We do not use Customer data to create advertising profiles."
+        ]
+      },
+      {
+        "heading": "3. How we use information",
+        "paragraphs": [
+          "We use information to provide, secure, maintain, and improve the Services; authenticate users; process subscriptions and payments; respond to support requests; prevent fraud and abuse; send service communications; comply with law; and produce aggregated, de-identified product analytics.",
+          "We process Customer data only as necessary to deliver the subscribed features, follow documented Customer instructions, protect the platform, and meet legal obligations."
+        ]
+      },
+      {
+        "heading": "4. Sharing and disclosures",
+        "paragraphs": [
+          "We share information with service providers that host infrastructure, process payments, deliver email, monitor reliability, provide support, or help us operate the Services. Those providers may access only the information needed for their function and must protect it contractually.",
+          "We may disclose information when required by law, to protect rights and safety, to investigate abuse, or as part of a merger, acquisition, financing, or sale of assets. We do not sell personal information."
+        ]
+      },
+      {
+        "heading": "5. Retention and deletion",
+        "paragraphs": [
+          "We retain account and transaction records for as long as needed to provide the Services, meet contractual and legal obligations, resolve disputes, and enforce agreements. Customers can request export or deletion subject to retention requirements and the Customer's subscription terms.",
+          "After account termination, we follow the retention and deletion schedule in the applicable order form or, where none applies, delete or anonymize Customer data within a commercially reasonable period after the recovery window ends."
+        ]
+      },
+      {
+        "heading": "6. Your rights and choices",
+        "paragraphs": [
+          "Depending on where you live, you may have rights to access, correct, delete, restrict, or receive a copy of your personal information, and to object to certain processing. Contact us at privacy@zorvanierp.in with the subject \"Privacy request\"; we will verify the request and respond within the time required by applicable law.",
+          "Users may manage marketing preferences through the unsubscribe link in a message. Essential service and security communications cannot be disabled while an account is active."
+        ]
+      },
+      {
+        "heading": "7. International transfers and contact",
+        "paragraphs": [
+          "ZorvanI ERP may process information in countries where we or our service providers operate. We use appropriate contractual, technical, and organizational safeguards for cross-border transfers.",
+          "Questions about this policy can be sent to privacy@zorvanierp.in. This policy is supplemented by the Data Processing Agreement for Customers that process personal data through the Services."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Privacy Policy for ZorvanI ERP. This Privacy Policy explains how ZorvanI ERP collects, uses, stores, and protects personal information when you use the ZorvanI ERP platform, website, and related services."
+  },
+  "terms-conditions": {
+    "title": "Terms & Conditions",
+    "eyebrow": "The agreement for using ZorvanI ERP",
+    "summary": "These Terms & Conditions govern access to and use of the ZorvanI ERP website, applications, APIs, subscriptions, and professional services.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Acceptance and eligibility",
+        "paragraphs": [
+          "By creating an account, accepting an order form, or using the Services, you agree to these Terms. If you accept on behalf of an organization, you represent that you have authority to bind it. You must be legally able to enter a binding agreement."
+        ]
+      },
+      {
+        "heading": "2. The Services",
+        "paragraphs": [
+          "ZorvanI ERP provides configurable enterprise software for finance, operations, sales, customer relationship management, inventory, manufacturing, HR, analytics, portals, workflows, and integrations. Features, limits, availability, and pricing are described in the applicable order form or plan page.",
+          "We may update features to improve security, performance, or functionality. We will not materially reduce core functionality during a committed subscription term without providing a reasonable alternative or notice where required."
+        ]
+      },
+      {
+        "heading": "3. Accounts and authorized users",
+        "paragraphs": [
+          "Customers are responsible for accurate account information, assigning appropriate roles, protecting credentials, enabling available multi-factor authentication, and all activity performed through their accounts. Users must not share credentials or allow access by unauthorized individuals.",
+          "Customers must promptly remove access when a User leaves the organization or no longer needs access. ZorvanI ERP may suspend access to protect the platform or investigate a security incident."
+        ]
+      },
+      {
+        "heading": "4. Customer data and responsibilities",
+        "paragraphs": [
+          "The Customer retains ownership of its data. The Customer grants ZorvanI ERP the limited rights necessary to host, process, transmit, back up, and display that data to provide the Services.",
+          "Customers are responsible for the legality, accuracy, permissions, and retention of data they submit; configuration of tax, accounting, approval, and access rules; and maintaining independent records required by law. ZorvanI ERP does not provide accounting, tax, legal, employment, or financial advice."
+        ]
+      },
+      {
+        "heading": "5. Acceptable use",
+        "paragraphs": [
+          "You may use the Services only for lawful business purposes and in accordance with the Acceptable Use Policy. You may not interfere with the platform, bypass security, reverse engineer non-public components, infringe rights, introduce malicious code, or use the Services to build a competing service using protected materials."
+        ]
+      },
+      {
+        "heading": "6. Fees, renewal, and taxes",
+        "paragraphs": [
+          "Subscription fees are billed in advance according to the selected plan and order form. Unless stated otherwise, subscriptions renew for the same period at the then-current rate. Customers are responsible for applicable taxes except taxes on ZorvanI ERP's income.",
+          "Non-payment may result in a notice, restricted access, or suspension. Any payment dispute must be raised promptly and in good faith with reasonable detail."
+        ]
+      },
+      {
+        "heading": "7. Intellectual property and confidentiality",
+        "paragraphs": [
+          "ZorvanI ERP and its licensors own the Services, software, documentation, designs, trademarks, and improvements. Subject to payment and these Terms, we grant the Customer a limited, non-exclusive, non-transferable right to use the Services during the subscription term.",
+          "Each party will protect the other party's non-public information using reasonable care and use it only to perform or receive the Services. Confidentiality obligations do not apply to information that is public, independently developed, or lawfully received without restriction."
+        ]
+      },
+      {
+        "heading": "8. Warranties, limits, and termination",
+        "paragraphs": [
+          "ZorvanI ERP will provide the Services with reasonable skill and care. Except for express commitments in an order form, the Services are provided as available and to the extent permitted by law without implied warranties.",
+          "To the maximum extent permitted by law, neither party is liable for indirect, incidental, special, consequential, or punitive damages. Each party's aggregate liability is limited to fees paid or payable for the Services during the twelve months before the event giving rise to the claim, subject to exclusions required by law.",
+          "Either party may terminate for material breach not cured within thirty days after written notice. On termination, access ends, outstanding fees become due, and the Customer may request an export during the applicable recovery period."
+        ]
+      },
+      {
+        "heading": "9. Governing terms and contact",
+        "paragraphs": [
+          "The governing law, venue, and dispute process are those stated in the applicable order form. If no order form states otherwise, disputes are governed by the laws applicable at ZorvanI ERP's principal place of business, without regard to conflict-of-law principles.",
+          "Questions about these Terms can be sent to legal@zorvanierp.in."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Terms & Conditions for ZorvanI ERP. These Terms & Conditions govern access to and use of the ZorvanI ERP website, applications, APIs, subscriptions, and professional services."
+  },
+  "refund-cancellation": {
+    "title": "Refund & Cancellation Policy",
+    "eyebrow": "Clear subscription outcomes",
+    "summary": "This policy explains how to cancel ZorvanI ERP subscriptions, what happens after cancellation, and when refunds or credits may be available.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Cancellation by the Customer",
+        "paragraphs": [
+          "A Customer may cancel a self-service subscription from the billing area or by contacting billing@zorvanierp.in. Cancellation takes effect at the end of the current billing period unless an order form provides a different term. Annual or committed subscriptions remain payable through the committed term unless the order form says otherwise.",
+          "After cancellation, administrators retain access through the end of the paid period unless access is suspended for security, abuse, or non-payment reasons."
+        ]
+      },
+      {
+        "heading": "2. Refunds and credits",
+        "paragraphs": [
+          "Subscription fees are generally non-refundable because access is provided for the billing period selected. If a billing error, duplicate charge, material service failure, or applicable consumer law requires an adjustment, ZorvanI ERP may issue a prorated refund or service credit after reviewing the circumstances.",
+          "Approved refunds are returned to the original payment method where possible. Processing times depend on the payment provider. Taxes, usage charges, implementation fees, and professional services may be non-refundable unless required by law or stated in the order form."
+        ]
+      },
+      {
+        "heading": "3. Cancellation by ZorvanI ERP",
+        "paragraphs": [
+          "We may suspend or terminate access for material breach, prolonged non-payment, unlawful use, security risk, or discontinuation of a product. We will provide notice and an opportunity to cure where practical and legally permitted. If we terminate without Customer breach during a paid term, we will generally refund prepaid unused subscription fees for the affected period."
+        ]
+      },
+      {
+        "heading": "4. Data after cancellation",
+        "paragraphs": [
+          "Customers should export needed records before the subscription ends. We maintain a limited recovery window as described in the order form or account notice, after which Customer data may be deleted in accordance with the Privacy Policy and Data Processing Agreement.",
+          "Cancellation does not remove fees already incurred, contractual confidentiality duties, or obligations that by their nature survive termination."
+        ]
+      },
+      {
+        "heading": "5. How to request help",
+        "paragraphs": [
+          "Include the account email, organization name, invoice number, and reason for the request when contacting billing@zorvanierp.in. We review requests fairly and may ask for verification to prevent unauthorized changes."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Refund & Cancellation Policy for ZorvanI ERP. This policy explains how to cancel ZorvanI ERP subscriptions, what happens after cancellation, and when refunds or credits may be available."
+  },
+  "cookie-policy": {
+    "title": "Cookie Policy",
+    "eyebrow": "How the website remembers",
+    "summary": "This Cookie Policy describes the cookies and similar technologies used on ZorvanI ERP websites and how you can manage them.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. What cookies are",
+        "paragraphs": [
+          "Cookies are small text files stored by a browser. Similar technologies, including local storage and pixels, help a website remember preferences, maintain sessions, understand performance, and protect against abuse."
+        ]
+      },
+      {
+        "heading": "2. Categories we use",
+        "bullets": [
+          "Strictly necessary: authentication, session continuity, security, load balancing, consent preferences, and core site operation.",
+          "Preferences: language, display choices, and remembered settings that make the site easier to use.",
+          "Analytics: aggregated information about page performance, feature usage, and errors so we can improve reliability. Analytics are configured to minimize direct identification.",
+          "Marketing: where enabled and permitted, campaign measurement or advertising attribution. We will request consent where applicable."
+        ],
+        "paragraphs": [
+          "The application may use browser storage for session continuity and preferences. The categories above describe possible uses; optional analytics or marketing technologies apply only where deployed and permitted."
+        ]
+      },
+      {
+        "heading": "3. Third-party technologies",
+        "paragraphs": [
+          "Service providers may set cookies or receive device information when they provide hosting, analytics, support, payments, or security services. Their processing is governed by their own notices and our contractual controls."
+        ]
+      },
+      {
+        "heading": "4. Your choices",
+        "paragraphs": [
+          "You can block or delete cookies and local storage through your browser settings. Blocking necessary storage may prevent account access or core application features from working. Where consent is required for optional technologies, it must be obtained before those technologies are used."
+        ]
+      },
+      {
+        "heading": "5. Updates and contact",
+        "paragraphs": [
+          "We may update this policy when our technology or legal obligations change. Questions about cookies can be sent to privacy@zorvanierp.in."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Cookie Policy for ZorvanI ERP. This Cookie Policy describes the cookies and similar technologies used on ZorvanI ERP websites and how you can manage them."
+  },
+  "data-processing-agreement": {
+    "title": "Data Processing Agreement (DPA)",
+    "eyebrow": "Controller and processor commitments",
+    "summary": "This DPA governs ZorvanI ERP's processing of personal data on behalf of Customers that use the Services as a business data platform.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Roles and scope",
+        "paragraphs": [
+          "For Customer Data that contains personal data, the Customer is the controller or equivalent business and ZorvanI ERP is the processor or service provider, except where ZorvanI ERP independently determines purposes such as account administration, billing, security, and legal compliance.",
+          "The DPA applies to the Services and order forms that incorporate it. It does not change the Customer's responsibility to provide lawful instructions and notices to individuals."
+        ]
+      },
+      {
+        "heading": "2. Processing instructions",
+        "paragraphs": [
+          "ZorvanI ERP will process personal data only to provide, secure, support, and improve the Services as documented by the Customer, and to comply with applicable law. We will not sell Customer Data or use it for cross-context behavioral advertising.",
+          "The subject matter, duration, nature, purpose, data categories, and categories of individuals are those described by the Customer's use of modules, configuration, and order form. Customers must not submit sensitive data unless the Services and agreement expressly support it."
+        ]
+      },
+      {
+        "heading": "3. Confidentiality and personnel",
+        "paragraphs": [
+          "Personnel authorized to process Customer Data are bound by confidentiality obligations and receive training appropriate to their responsibilities. Access is limited by role and business need."
+        ]
+      },
+      {
+        "heading": "4. Security measures",
+        "paragraphs": [
+          "ZorvanI ERP maintains measures appropriate to the nature and risks of the processing. The Information Security Policy describes the service commitments and responsibilities. Customers may request further information about relevant processing arrangements through the privacy contact."
+        ]
+      },
+      {
+        "heading": "5. Subprocessors",
+        "paragraphs": [
+          "Customers authorize the use of subprocessors needed to operate the Services. ZorvanI ERP maintains a list or provides information about material subprocessors on request and requires them to protect personal data through written obligations. We remain responsible for their performance as required by applicable law.",
+          "We will provide notice of material changes where required and a reasonable opportunity to object when legally available."
+        ]
+      },
+      {
+        "heading": "6. Individual rights and incidents",
+        "paragraphs": [
+          "Considering the nature of processing, ZorvanI ERP will reasonably assist the Customer with requests to access, correct, delete, export, or restrict personal data. Customers remain responsible for responding to individuals and determining whether a request is valid.",
+          "ZorvanI ERP will notify the Customer without undue delay after confirming a personal data breach affecting Customer Data and will provide information reasonably available to support investigation, mitigation, and required notices."
+        ]
+      },
+      {
+        "heading": "7. Audits, transfers, and deletion",
+        "paragraphs": [
+          "ZorvanI ERP will make available information reasonably necessary to demonstrate compliance and may support a Customer audit subject to confidentiality, security, scope, and reasonable notice requirements. We use appropriate safeguards for international transfers.",
+          "At the Customer's choice, ZorvanI ERP will return or delete Customer Data after the Services end, unless law requires retention. Backups are removed or overwritten according to the normal lifecycle."
+        ]
+      },
+      {
+        "heading": "8. Processing schedule",
+        "paragraphs": [
+          "Processing lasts for the subscription and any agreed return or deletion period. It includes hosting, organizing, retrieving and displaying records to provide the selected ERP modules. Depending on customer configuration, data may include contact details, employment records, transaction references and business communications relating to employees, customers, vendors and other authorized contacts.",
+          "The Customer determines the categories of data and individuals in its workspace. The order form and documented instructions govern additional processing requirements. Contact privacy@zorvanierp.in for processing details or to discuss contractual requirements."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Data Processing Agreement (DPA) for ZorvanI ERP. This DPA governs ZorvanI ERP's processing of personal data on behalf of Customers that use the Services as a business data platform."
+  },
+  "security-policy": {
+    "title": "Security Policy",
+    "eyebrow": "Protection built into the platform",
+    "summary": "ZorvanI ERP uses layered controls to protect customer workspaces, business records, credentials, integrations, and platform availability.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Security governance",
+        "paragraphs": [
+          "Security is managed through documented policies, assigned ownership, risk review, change control, staff training, vendor assessment, and incident response. Access to production systems is limited to authorized personnel and reviewed regularly."
+        ]
+      },
+      {
+        "heading": "2. Access controls",
+        "paragraphs": [
+          "ZorvanI ERP supports organization-scoped access, role-based permissions, administrative controls, audit logs, session management, and available multi-factor authentication. Customers are responsible for configuring least-privilege roles and promptly removing unnecessary access."
+        ]
+      },
+      {
+        "heading": "3. Data protection",
+        "paragraphs": [
+          "Data is protected in transit using modern transport encryption and stored using infrastructure and database safeguards appropriate to the service. Integration secrets are encrypted before storage and are not returned through normal API responses. Sensitive credentials should never be placed in message text, tickets, or unapproved fields."
+        ]
+      },
+      {
+        "heading": "4. Reliability and resilience",
+        "paragraphs": [
+          "We use monitored infrastructure, backups, health checks, controlled deployments, and recovery procedures to support availability. Recovery objectives vary by service and subscription. Customers should maintain independent exports for records subject to their own legal or operational retention duties."
+        ]
+      },
+      {
+        "heading": "5. Monitoring and incidents",
+        "paragraphs": [
+          "Security and operational events are logged and monitored. We investigate suspected vulnerabilities and incidents, contain affected systems, restore service, and notify impacted Customers as required by law or contract.",
+          "Report a security concern to security@zorvanierp.in. Please include reproducible details and avoid testing against data or accounts you do not own. We do not pursue good-faith reports that respect these boundaries."
+        ]
+      },
+      {
+        "heading": "6. Customer security responsibilities",
+        "bullets": [
+          "Use unique passwords and enable multi-factor authentication where available.",
+          "Review roles, API tokens, integrations, audit logs, and active sessions regularly.",
+          "Keep devices and browsers updated and protect administrator workstations.",
+          "Notify ZorvanI ERP promptly about suspected compromise or unauthorized access."
+        ],
+        "paragraphs": [
+          "No online service can guarantee absolute security. Our controls are designed to reduce risk and support timely detection and response."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Security Policy for ZorvanI ERP and customer workspaces."
+  },
+  "acceptable-use": {
+    "title": "Acceptable Use Policy",
+    "eyebrow": "Responsible use of ZorvanI ERP",
+    "summary": "This policy sets the boundaries for lawful, secure, and respectful use of the ZorvanI ERP platform and connected services.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. You may not misuse the Services",
+        "bullets": [
+          "Break, bypass, probe, or impair authentication, authorization, rate limits, monitoring, or other security controls.",
+          "Upload malware, ransomware, destructive code, unlawful content, or material that violates another person's rights.",
+          "Use scraping, automation, or API traffic in a way that overwhelms the platform or evades documented limits.",
+          "Use the Services to impersonate others, deceive users, conduct fraud, launder funds, or facilitate unlawful activity.",
+          "Attempt to reverse engineer, decompile, or extract non-public source code, models, or security information.",
+          "Process personal, financial, health, employment, or regulated data without the required legal basis, notices, permissions, and safeguards."
+        ],
+        "paragraphs": [
+          "You may not use ZorvanI ERP to create a competing database or service by copying protected content or functionality. Ordinary exports for your own business operations are permitted."
+        ]
+      },
+      {
+        "heading": "2. Content and communications",
+        "paragraphs": [
+          "Customers must ensure that records, messages, documents, templates, and notifications are accurate, lawful, appropriately consented, and not abusive or deceptive. Do not send unsolicited messages or use integrations to contact people who have not authorized the communication where consent is required."
+        ]
+      },
+      {
+        "heading": "3. Enforcement",
+        "paragraphs": [
+          "We may investigate suspected violations, restrict content or integrations, suspend access, preserve evidence, or terminate an account when necessary to protect users, the platform, or the public. We consider severity, intent, history, and the risk of ongoing harm, and provide notice where practical."
+        ]
+      },
+      {
+        "heading": "4. Reporting and appeals",
+        "paragraphs": [
+          "Report suspected abuse to trust@zorvanierp.in with the organization, relevant record or URL, and a clear description. Customers may request review of an enforcement action by replying to the notice with additional context."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Acceptable Use Policy for ZorvanI ERP. This policy sets the boundaries for lawful, secure, and respectful use of the ZorvanI ERP platform and connected services."
+  },
+  "service-level-agreement": {
+    "title": "Service Level Agreement (SLA)",
+    "eyebrow": "Availability commitments",
+    "summary": "This SLA describes the availability commitment and service credits for eligible ZorvanI ERP subscriptions. It applies only when incorporated into an order form or plan.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Availability target",
+        "paragraphs": [
+          "The public plan comparison reserves an SLA guarantee for Enterprise. Where an order form incorporates this SLA and does not specify a different target, the monthly availability target is 99.9% for the covered production application and documented APIs. Starter and Professional support response targets are separate from availability guarantees.",
+          "Plan-specific targets, support response times, maintenance windows, and credits in an order form control if they differ from this page."
+        ]
+      },
+      {
+        "heading": "2. Exclusions",
+        "paragraphs": [
+          "Downtime does not include scheduled maintenance announced in advance, emergency maintenance, Customer systems or internet connectivity, misuse or unsupported configuration, third-party products or integrations, beta features, force majeure events, suspension for breach or security, or events outside ZorvanI ERP's reasonable control."
+        ]
+      },
+      {
+        "heading": "3. Measurement and support",
+        "paragraphs": [
+          "Availability is measured using ZorvanI ERP monitoring and may be corroborated by incident records. A Customer seeking support should provide the affected workspace, timestamps with time zone, request identifiers, and impact description. Support channels and response targets depend on the subscription."
+        ]
+      },
+      {
+        "heading": "4. Service credits",
+        "paragraphs": [
+          "If the monthly availability target is missed, an eligible Customer may request a credit by contacting billing@zorvanierp.in within thirty days after the affected month. The request must identify the relevant dates and account. Credits are calculated under the applicable order form, are applied to a future invoice, and are the Customer's exclusive remedy for an availability shortfall."
+        ]
+      },
+      {
+        "heading": "5. Changes and remedies",
+        "paragraphs": [
+          "We may update this SLA prospectively. Credits do not apply when the Customer is overdue, has violated the Terms, or has already received an equivalent remedy under a separate agreement."
+        ]
+      },
+      {
+        "heading": "6. Availability calculation",
+        "paragraphs": [
+          "Monthly availability is the number of minutes in the calendar month less eligible downtime, divided by the total minutes in that month, expressed as a percentage. Excluded events do not count as eligible downtime. The order form controls the measurement window and any credit schedule."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Service Level Agreement (SLA) for ZorvanI ERP. This SLA describes the availability commitment and service credits for eligible ZorvanI ERP subscriptions. It applies only when incorporated into an order form or plan."
+  },
+  "disclaimer": {
+    "title": "Disclaimer",
+    "eyebrow": "Use the platform with informed judgment",
+    "summary": "ZorvanI ERP provides software and operational tools. The Services do not replace professional advice, independent records, or your responsibility to review business decisions.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Not professional advice",
+        "paragraphs": [
+          "Reports, dashboards, AI-assisted outputs, accounting workflows, tax features, compliance tools, forecasts, and recommendations are for informational and operational support only. They are not legal, tax, accounting, audit, investment, employment, medical, or other professional advice.",
+          "Consult qualified professionals for decisions that affect your obligations, filings, contracts, employees, customers, finances, or regulated activities."
+        ]
+      },
+      {
+        "heading": "2. Customer review and configuration",
+        "paragraphs": [
+          "Customers must review calculations, mappings, permissions, workflow rules, generated text, imported records, and integration results before relying on them. Templates and default settings are general starting points and may not reflect your jurisdiction, industry, chart of accounts, tax treatment, or internal controls."
+        ]
+      },
+      {
+        "heading": "3. Third-party services and content",
+        "paragraphs": [
+          "Integrations, payment providers, communication providers, public data, and linked websites are controlled by third parties. Their availability, accuracy, security, and terms are outside ZorvanI ERP's control. Verify important information at its source."
+        ]
+      },
+      {
+        "heading": "4. Availability and outcomes",
+        "paragraphs": [
+          "We work to make the Services reliable and secure, but no service is uninterrupted or error-free. ZorvanI ERP does not guarantee a particular financial, operational, compliance, or business result from using the platform."
+        ]
+      },
+      {
+        "heading": "5. Contact",
+        "paragraphs": [
+          "Questions about this disclaimer can be sent to legal@zorvanierp.in. Your use of the Services is also governed by the Terms & Conditions and any applicable order form."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Disclaimer for ZorvanI ERP. ZorvanI ERP provides software and operational tools. The Services do not replace professional advice, independent records, or your responsibility to review business decisions."
+  },
+  "grievance-redressal": {
+    "title": "Grievance Redressal",
+    "eyebrow": "A clear path to resolution",
+    "summary": "We take complaints about privacy, security, accessibility, service quality, billing, and conduct seriously. This page explains how to raise a grievance and what to expect.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. First-line support",
+        "paragraphs": [
+          "For account, product, billing, or service issues, contact support@zorvanierp.in from the email associated with your organization. Include the workspace name, relevant invoice or incident identifier, dates, impact, and the outcome you are seeking. Do not include passwords or secret keys."
+        ]
+      },
+      {
+        "heading": "2. Specialist contacts",
+        "bullets": [
+          "Privacy and data rights: privacy@zorvanierp.in",
+          "Security vulnerabilities or unauthorized access: security@zorvanierp.in",
+          "Billing and subscription complaints: billing@zorvanierp.in",
+          "Legal, contractual, or intellectual property matters: legal@zorvanierp.in",
+          "Accessibility feedback: accessibility@zorvanierp.in"
+        ],
+        "paragraphs": [
+          "We route a complaint to the appropriate team when it is sent to the wrong address."
+        ]
+      },
+      {
+        "heading": "3. Review process",
+        "paragraphs": [
+          "We acknowledge complaints when practical, verify the requester's authority, investigate relevant records, coordinate with the Customer's administrator or service providers where needed, and communicate the outcome or next step. Urgent security and safety matters receive priority.",
+          "We aim to acknowledge ordinary complaints within five business days and provide a substantive update within fifteen business days. Complex matters may take longer; we will explain the reason and revised timeline."
+        ]
+      },
+      {
+        "heading": "4. Escalation and fair treatment",
+        "paragraphs": [
+          "If you are not satisfied with the response, reply to the case requesting escalation to a senior reviewer. We will not retaliate against a person who raises a good-faith concern. Nothing in this process limits rights available under applicable law or contract."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Grievance Redressal for ZorvanI ERP. We take complaints about privacy, security, accessibility, service quality, billing, and conduct seriously. This page explains how to raise a grievance and what to expect."
+  },
+  "intellectual-property": {
+    "title": "Intellectual Property Policy",
+    "eyebrow": "Respecting creators and rights holders",
+    "summary": "This policy explains ownership of ZorvanI ERP materials, Customer content, permitted use, and how to report alleged infringement.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. ZorvanI ERP materials",
+        "paragraphs": [
+          "ZorvanI ERP and its licensors own the platform, source and object code, interface designs, documentation, trademarks, logos, product names, templates, and improvements. Except for the limited subscription right in the Terms, no rights are transferred.",
+          "You may use documentation and approved brand assets internally to operate and promote your ZorvanI ERP deployment. Do not remove notices, misrepresent an affiliation, or reproduce protected materials outside the permission granted."
+        ]
+      },
+      {
+        "heading": "2. Customer content",
+        "paragraphs": [
+          "Customers retain rights in data, documents, designs, messages, and other content they submit. Customers authorize ZorvanI ERP to host, process, display, transmit, back up, and transform that content as needed to provide the Services. Customers represent that they have the rights and permissions required for the content and instructions they provide."
+        ]
+      },
+      {
+        "heading": "3. Feedback and suggestions",
+        "paragraphs": [
+          "If you provide ideas, suggestions, or product feedback, you grant ZorvanI ERP a worldwide, royalty-free right to use it to improve the Services without identifying you or disclosing Customer confidential information. Feedback does not change ownership of your Customer content."
+        ]
+      },
+      {
+        "heading": "4. Infringement reports",
+        "paragraphs": [
+          "Send a notice of alleged infringement to legal@zorvanierp.in with the work claimed, the allegedly infringing material or location, your contact details, a good-faith statement, and confirmation that the information is accurate and that you are authorized to act.",
+          "We may remove or restrict access to content when required by law or reasonably necessary to protect rights. We may notify the affected Customer and consider a valid counter-notice where applicable."
+        ]
+      },
+      {
+        "heading": "5. Repeat infringement",
+        "paragraphs": [
+          "We may suspend or terminate accounts that repeatedly infringe rights or engage in serious infringement, consistent with applicable law and the Terms & Conditions."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Intellectual Property Policy for ZorvanI ERP. This policy explains ownership of ZorvanI ERP materials, Customer content, permitted use, and how to report alleged infringement."
+  },
+  "legal-notice-contact": {
+    "title": "Legal Notice / Contact",
+    "eyebrow": "Who operates ZorvanI ERP",
+    "summary": "This notice provides the official contact routes for legal, privacy, security, billing, accessibility, and general service questions.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Service provider",
+        "paragraphs": [
+          "ZorvanI ERP is the enterprise software brand used for the website and related services. References to ZorvanI ERP in these policies mean the service provider identified in your accepted order form or invoice.",
+          "The contracting entity, registered address and applicable tax details are provided in the relevant order form or invoice. For a copy or clarification of these details, contact legal@zorvanierp.in. Formal notices must follow the notice procedure in your agreement."
+        ]
+      },
+      {
+        "heading": "2. Contact directory",
+        "bullets": [
+          "General support: support@zorvanierp.in",
+          "Sales and plans: sales@zorvanierp.in",
+          "Billing and refunds: billing@zorvanierp.in",
+          "Privacy and data protection: privacy@zorvanierp.in",
+          "Security reports: security@zorvanierp.in",
+          "Legal and contracts: legal@zorvanierp.in",
+          "Accessibility feedback: accessibility@zorvanierp.in",
+          "Grievances: grievances@zorvanierp.in"
+        ],
+        "paragraphs": [
+          "For account-specific requests, contact us from an authorized administrator address and include your organization name. Never send passwords, API keys, payment card numbers, or encryption secrets by email."
+        ]
+      },
+      {
+        "heading": "3. Notices",
+        "paragraphs": [
+          "Formal notices under a contract must use the notice method and address stated in the applicable order form. Website contact addresses are intended for operational routing and do not replace contractual notice requirements unless we confirm otherwise in writing."
+        ]
+      },
+      {
+        "heading": "4. Website information",
+        "paragraphs": [
+          "Website descriptions, screenshots, pricing, and feature statements may change as the product evolves. Contractual commitments are established by the applicable order form, subscription terms, SLA, and other incorporated documents."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Legal Notice / Contact for ZorvanI ERP. This notice provides the official contact routes for legal, privacy, security, billing, accessibility, and general service questions."
+  },
+  "refund-policy": {
+    "title": "Refund Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy explains how ZorvanI ERP reviews refund requests for subscriptions, implementation work and other paid services.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Scope",
+        "paragraphs": [
+          "This policy applies to fees paid to ZorvanI ERP for Starter, Professional and separately contracted Enterprise services. Your signed order form governs any agreed exceptions. Statutory rights that cannot be excluded remain available."
+        ]
+      },
+      {
+        "heading": "2. Subscription charges",
+        "paragraphs": [
+          "Subscription fees cover access for the purchased billing period. A change of mind or reduced usage does not ordinarily result in a refund of a correctly billed period. Cancelling stops future renewal where applicable and does not itself reverse past charges."
+        ]
+      },
+      {
+        "heading": "3. Billing errors and duplicate payments",
+        "paragraphs": [
+          "If you believe a charge is incorrect, send the invoice number, payment date, amount and a description to billing@zorvanierp.in. We will compare the payment and subscription records and correct confirmed duplicate or erroneous charges. Do not send card details or payment credentials."
+        ]
+      },
+      {
+        "heading": "4. Service failures",
+        "paragraphs": [
+          "Where an eligible service failure occurs, the applicable Service Level Agreement or order form determines whether a credit or refund is available. We review the affected service, duration and contractual exclusions. A credit and refund will not both be issued for the same loss unless required by law."
+        ]
+      },
+      {
+        "heading": "5. Services and committed terms",
+        "paragraphs": [
+          "Implementation, training and other professional services are assessed against the agreed scope and work already performed. Committed Enterprise or annual charges remain governed by the order form. Any refundable unused amount is determined under that agreement and applicable law."
+        ]
+      },
+      {
+        "heading": "6. Review and payment",
+        "paragraphs": [
+          "We may request information needed to verify the payer and transaction. If approved, a refund is normally returned through the original payment method where available. Bank and payment-provider processing times vary. We will explain a declined request and how to escalate it through Grievance Redressal."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Refund Policy for ZorvanI ERP. This policy explains how ZorvanI ERP reviews refund requests for subscriptions, implementation work and other paid services."
+  },
+  "cancellation-policy": {
+    "title": "Cancellation Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy describes how an organization can end its ZorvanI ERP subscription and prepare its records for the end of service.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Who can cancel",
+        "paragraphs": [
+          "An authorized organization administrator or the contracting representative may request cancellation. Contact billing@zorvanierp.in from the account email and include the organization name and subscription reference. We may verify authority before making a change."
+        ]
+      },
+      {
+        "heading": "2. Effective date",
+        "paragraphs": [
+          "For a recurring subscription without a separate commitment, cancellation normally takes effect at the end of the paid billing period. We will confirm the effective date and any outstanding charges. An Enterprise order form may specify notice periods or a fixed term."
+        ]
+      },
+      {
+        "heading": "3. Renewals and commitments",
+        "paragraphs": [
+          "A cancellation request received after a renewal has been processed may apply to the next period. Charges already incurred and amounts due under a committed term remain payable unless the agreement or applicable law provides otherwise. See the Refund Policy for billing corrections."
+        ]
+      },
+      {
+        "heading": "4. Access and exports",
+        "paragraphs": [
+          "Users may continue to access the subscribed service until the effective cancellation date, subject to the Terms. Before that date, export the financial, inventory, employee and other records your organization needs. Retention and deletion after service ends follow the Data Retention Policy and applicable agreement."
+        ]
+      },
+      {
+        "heading": "5. Termination for breach",
+        "paragraphs": [
+          "Either party may terminate for material breach in accordance with the Terms and any notice and cure provisions in the order form. Where immediate action is necessary to comply with law or prevent serious harm, access may be restricted as permitted by the agreement."
+        ]
+      },
+      {
+        "heading": "6. Confirmation and questions",
+        "paragraphs": [
+          "Keep the cancellation confirmation with your billing records. If you believe a renewal occurred after a valid cancellation, contact billing with the confirmation and invoice number so we can review the matter."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Cancellation Policy for ZorvanI ERP. This policy describes how an organization can end its ZorvanI ERP subscription and prepare its records for the end of service."
+  },
+  "subscription-billing": {
+    "title": "Subscription & Billing",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy explains plan selection, billing periods, invoices, upgrades and payment responsibilities for ZorvanI ERP subscriptions.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Plans and scope",
+        "paragraphs": [
+          "The public pricing page describes Starter and Professional plans with monthly and annual pricing. Starter includes core financial and inventory tools for up to 25 core users. Professional includes up to 100 core users and additional features such as manufacturing, AI insights, workflows and API access. Enterprise terms, user allowances and deployment options are agreed separately."
+        ]
+      },
+      {
+        "heading": "2. Price and billing period",
+        "paragraphs": [
+          "The price and currency shown at checkout or in the accepted order form govern the purchase. Public pricing is displayed in Indian rupees. Annual pricing shown per month represents the monthly equivalent for the annual selection. Applicable taxes and separately agreed services may be additional."
+        ]
+      },
+      {
+        "heading": "3. Payment and invoices",
+        "paragraphs": [
+          "The contracting organization must provide accurate billing and tax information and pay the amounts and on the dates stated in its agreement. Review invoices for the organization name, billing period, currency, taxes and payment reference. Contact billing@zorvanierp.in to report a discrepancy."
+        ]
+      },
+      {
+        "heading": "4. Renewal and plan changes",
+        "paragraphs": [
+          "Recurring subscriptions renew according to the selected billing cycle unless cancelled under the Cancellation Policy or otherwise agreed. An upgrade or change in user or feature entitlement may change the amount due. Any proration or new commitment is determined by the accepted change and order form."
+        ]
+      },
+      {
+        "heading": "5. Trials and non-payment",
+        "paragraphs": [
+          "Trial access is subject to the duration and limits disclosed when the trial is offered. A paid subscription requires acceptance of the applicable purchase terms. If payment is overdue, we may notify the organization and restrict access in accordance with the agreement."
+        ]
+      },
+      {
+        "heading": "6. Disputes and refunds",
+        "paragraphs": [
+          "Raise a good-faith billing dispute with the invoice number, disputed amount and explanation. Undisputed amounts remain due under the agreement. Refund eligibility is described in the Refund Policy, and termination dates are described in the Cancellation Policy."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Subscription & Billing for ZorvanI ERP. This policy explains plan selection, billing periods, invoices, upgrades and payment responsibilities for ZorvanI ERP subscriptions."
+  },
+  "account-security": {
+    "title": "Account Security Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy sets out the responsibilities of ZorvanI ERP and customer organizations for account ownership, authorized use and account-related concerns.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Account ownership",
+        "paragraphs": [
+          "An organization is responsible for the accounts it authorizes to access its workspace. Each user must act within the authority granted by the organization and the subscription. The contracting representative is responsible for identifying the administrators who may make account changes."
+        ]
+      },
+      {
+        "heading": "2. Access and responsibilities",
+        "paragraphs": [
+          "Access is intended for authorized individuals performing legitimate business functions. Organizations must manage access as employment and responsibilities change. Account sharing or use of another person’s identity is prohibited under the Acceptable Use Policy."
+        ]
+      },
+      {
+        "heading": "3. Account changes",
+        "paragraphs": [
+          "Requests to transfer ownership, change a billing contact or restore access are subject to verification of the requester’s authority. We may request evidence of the organization’s authorization before processing a change. Contact support@zorvanierp.in for account assistance."
+        ]
+      },
+      {
+        "heading": "4. Suspected unauthorized activity",
+        "paragraphs": [
+          "If you believe an account has been used without authorization, notify your organization’s administrator and contact security@zorvanierp.in promptly. Provide the workspace name, time and observed impact without sending credentials or sensitive business records. We will assess the report and coordinate next steps with the authorized organization contact."
+        ]
+      },
+      {
+        "heading": "5. Restrictions and restoration",
+        "paragraphs": [
+          "We may restrict account access where reasonably necessary to address suspected misuse, protect customers or comply with law. Where practical, we will explain the restriction and the information needed to review restoration. Contractual and statutory rights remain unaffected."
+        ]
+      },
+      {
+        "heading": "6. Related obligations",
+        "paragraphs": [
+          "The Information Security Policy describes service-level responsibilities. The Privacy Policy explains how account information is handled. Customers may escalate unresolved account concerns through Grievance Redressal."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Account Security Policy for ZorvanI ERP. This policy sets out the responsibilities of ZorvanI ERP and customer organizations for account ownership, authorized use and account-related concerns."
+  },
+  "third-party-integration": {
+    "title": "Third-Party Integration Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy governs connections between ZorvanI ERP and third-party business, reporting and communication services.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Scope",
+        "paragraphs": [
+          "Available connections may include APIs, business intelligence tools, payment services and communication platforms. Availability depends on the subscription, deployment and third-party provider. A connection may be subject to separate provider terms and charges."
+        ]
+      },
+      {
+        "heading": "2. Customer authorization",
+        "paragraphs": [
+          "Only an authorized organization representative may approve a connection on behalf of the organization. The customer is responsible for reviewing the provider’s terms, privacy notice and the categories of business information the connection will exchange."
+        ]
+      },
+      {
+        "heading": "3. Data exchange",
+        "paragraphs": [
+          "When a customer enables an integration, information may be transmitted as directed to support the selected function. The customer must have the necessary rights and permissions for that transfer. The Data Processing Agreement governs processing performed by ZorvanI ERP on the customer’s behalf."
+        ]
+      },
+      {
+        "heading": "4. Availability and changes",
+        "paragraphs": [
+          "Third-party services may change their interfaces, terms, limits or availability independently. We cannot guarantee a third party’s performance. Where a change affects a supported connection, contact support for information about available options. The SLA applies only to covered services."
+        ]
+      },
+      {
+        "heading": "5. Fees and responsibility",
+        "paragraphs": [
+          "Charges imposed by an external provider are the customer’s responsibility unless the order form expressly includes them. Customers should review results and reconcile records exchanged with connected systems, especially for payments, tax reporting and financial postings."
+        ]
+      },
+      {
+        "heading": "6. Ending a connection",
+        "paragraphs": [
+          "An authorized administrator may request that a connection be discontinued. Disconnecting a service may stop future transfers and affect dependent workflows. Records already held by a third party remain subject to that provider’s retention terms. Contact support@zorvanierp.in for assistance."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Third-Party Integration Policy for ZorvanI ERP. This policy governs connections between ZorvanI ERP and third-party business, reporting and communication services."
+  },
+  "information-security": {
+    "title": "Information Security Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy describes ZorvanI ERP’s commitments and responsibilities for protecting information used in the service.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Scope and governance",
+        "paragraphs": [
+          "This policy applies to information handled in delivering the ZorvanI ERP website, application and contracted services. Responsibility for information protection is assigned according to the work performed. We evaluate relevant risks and review this policy as the service and applicable obligations change."
+        ]
+      },
+      {
+        "heading": "2. Confidentiality and use",
+        "paragraphs": [
+          "Customer business information is handled for the purposes of providing the subscribed service and fulfilling contractual and legal obligations. Personnel and service providers are expected to observe applicable confidentiality obligations. Customer ownership of business records is described in the Terms."
+        ]
+      },
+      {
+        "heading": "3. Customer responsibilities",
+        "paragraphs": [
+          "Customers determine who is authorized to use their workspace and the business information those users may access. They remain responsible for the accuracy, lawful use and independent retention of their records. Account-related responsibilities are described in the Account Security Policy."
+        ]
+      },
+      {
+        "heading": "4. Service continuity",
+        "paragraphs": [
+          "We maintain procedures intended to support continuity and recovery of the service. Recovery commitments, where agreed, are set out in the customer’s order form. Customers should retain independent copies of records required for their own business continuity or legal obligations."
+        ]
+      },
+      {
+        "heading": "5. Incident communications",
+        "paragraphs": [
+          "We assess reported incidents affecting the confidentiality, integrity or availability of customer information. Where required by law or contract, we notify affected customers and provide relevant information as it becomes available. Reports may be sent to security@zorvanierp.in."
+        ]
+      },
+      {
+        "heading": "6. Providers and review",
+        "paragraphs": [
+          "Service providers are expected to meet contractual obligations appropriate to their role. Customers may request information about relevant processing arrangements through privacy@zorvanierp.in. This policy is reviewed in light of service changes and contractual requirements."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Information Security Policy for ZorvanI ERP. This policy describes ZorvanI ERP’s commitments and responsibilities for protecting information used in the service."
+  },
+  "data-retention-policy": {
+    "title": "Data Retention Policy",
+    "eyebrow": "Legal & Policies",
+    "summary": "This policy describes how ZorvanI ERP retains customer records, account information and operational records throughout the service relationship.",
+    "updated": "2026-12-28",
+    "sections": [
+      {
+        "heading": "1. Scope and ownership",
+        "paragraphs": [
+          "Customer organizations determine the business purpose and required retention of records they enter into ERP modules. ZorvanI ERP retains information needed to deliver the service, administer the contract and meet applicable obligations. The order form and Data Processing Agreement may set specific requirements."
+        ]
+      },
+      {
+        "heading": "2. Active subscriptions",
+        "paragraphs": [
+          "Business records remain available while the relevant workspace and subscription are active, subject to the product configuration and contract. Customers should maintain their own schedules for invoices, tax filings, payroll and other regulated records and export information needed for independent retention."
+        ]
+      },
+      {
+        "heading": "3. Account and operational records",
+        "paragraphs": [
+          "Account, billing, support and service-event records are retained for the period needed for the relevant operational, contractual or legal purpose. Retention depends on the record category, the need to resolve disputes and applicable statutory requirements."
+        ]
+      },
+      {
+        "heading": "4. Ending service",
+        "paragraphs": [
+          "Customers should export required records before access ends. After termination, return or deletion of customer data follows the applicable agreement and any agreed recovery period. Contact support@zorvanierp.in to request the applicable schedule or arrange an export where available."
+        ]
+      },
+      {
+        "heading": "5. Backups and legal holds",
+        "paragraphs": [
+          "Copies in backups may remain until the normal backup lifecycle removes them. Data subject to a legal hold or mandatory retention may be preserved for the required period with access limited to the relevant purpose. Once the requirement ends, normal disposal procedures apply."
+        ]
+      },
+      {
+        "heading": "6. Requests and review",
+        "paragraphs": [
+          "An authorized customer representative can request information about retention or deletion at privacy@zorvanierp.in. We assess requests against contractual duties and applicable law and explain any limitations. Retention practices are reviewed as services and legal obligations change."
+        ]
+      }
+    ],
+    "effective": "2026-12-28",
+    "metaDescription": "Data Retention Policy for ZorvanI ERP. This policy describes how ZorvanI ERP retains customer records, account information and operational records throughout the service relationship."
+  }
+}

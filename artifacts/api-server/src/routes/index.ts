@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import legalRouter from "./legal";
 import adminAuthRouter from "./adminAuth";
 import adminRouter from "./admin";
 import authRouter from "./auth";
@@ -61,6 +62,7 @@ import { requireFeature } from "../middlewares/requireFeature";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use("/legal", legalRouter);
 router.use("/auth", authRouter);
 router.use("/users", usersRouter);
 router.use("/roles", rolesRouter);

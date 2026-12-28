@@ -1,3 +1,5 @@
+import supportWorkspaceRouter from "./support-workspace";
+import { policySlugs, readPolicyRevisions, publishPolicy, validPolicy } from "../lib/legal-policies";
 import { Router } from "express";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -11,6 +13,7 @@ import { getAllCanonicalModuleKeys } from "../lib/rbac";
 
 const router = Router();
 router.use(requireAdminAuth);
+router.use("/support-workspace", supportWorkspaceRouter);
 const execFileAsync = promisify(execFile);
 const backupDirectory = process.env.ADMIN_BACKUP_DIR ?? "/tmp/zorvanierp-backups";
 const tenantStatuses = new Set(["active", "suspended", "inactive"]);
@@ -1571,7 +1574,7 @@ router.get("/health", async (_req, res) => {
 // ══════════════════════════════════════════════════════════════════
 router.get("/settings", async (_req, res) => {
   try {
-    const result = await pool.query(`SELECT * FROM admin_system_settings ORDER BY category, key`);
+    const result = await pool.query(`SELECT * FROM admin_system_settings WHERE category <> 'legal_policy_revision' ORDER BY category, key`);
     res.json({ success: true, data: result.rows });
   } catch (e) {
     console.error(e);
@@ -1586,7 +1589,7 @@ router.put("/settings", async (req: AdminRequest, res) => {
       res.status(400).json({ success: false, error: "Settings must be a non-empty list of at most 100 items" });
       return;
     }
-    if (settings.some(s => !s || !/^[a-z][a-z0-9_-]{1,99}$/.test(s.key) || typeof s.value !== "string" || s.value.length > 5000)) {
+    if (settings.some(s => !s || s.key?.startsWith("legalrev_") || !/^[a-z][a-z0-9_-]{1,99}$/.test(s.key) || typeof s.value !== "string" || s.value.length > 5000)) {
       res.status(400).json({ success: false, error: "Each setting needs a valid key and a value of at most 5000 characters" });
       return;
     }
@@ -1603,6 +1606,27 @@ router.put("/settings", async (req: AdminRequest, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, error: "Failed to update settings" });
+  }
+});
+
+// Legal content is published as a new revision so earlier versions remain available.
+router.get("/legal-policies", async (_req, res) => {
+  try { res.json({ success: true, data: await readPolicyRevisions() }); }
+  catch { res.status(503).json({ success: false, error: "Could not load policy revisions" }); }
+});
+
+router.post("/legal-policies/:slug", async (req: AdminRequest, res) => {
+  const slug = typeof req.params.slug === "string" ? req.params.slug : "";
+  const document = req.body?.document;
+  if (!policySlugs.has(slug) || !validPolicy(document)) {
+    res.status(400).json({ success: false, error: "A valid policy and all required sections are required" });
+    return;
+  }
+  try {
+    const id = await publishPolicy(slug, { ...document, updated: new Date().toISOString().slice(0, 10) }, req.admin!.username);
+    res.status(201).json({ success: true, data: { id } });
+  } catch {
+    res.status(503).json({ success: false, error: "Could not publish the policy" });
   }
 });
 
