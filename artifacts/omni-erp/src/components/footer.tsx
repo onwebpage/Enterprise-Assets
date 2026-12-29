@@ -25,7 +25,7 @@ const footerLinks = {
     { label: "Blog", href: "#" },
     { label: "Case Studies", href: "#" },
     { label: "Webinars", href: "#" },
-    { label: "Support", href: "mailto:support@zorvanierp.in" },
+    { label: "Support", href: "/support" },
   ],
   Company: [
     { label: "About Us", href: "#" },
@@ -83,7 +83,7 @@ export function Footer() {
               <ul className="space-y-3.5">
                 {links.map((link) => (
                   <li key={link.label}>
-                    {link.href.startsWith("/legal/") ? <Link href={link.href} className="text-[14px] text-slate-400 hover:text-white transition-colors">{link.label}</Link> : <a href={link.href} className="text-[14px] text-slate-400 hover:text-white transition-colors">{link.label}</a>}
+                    {link.href.startsWith("/") ? <Link href={link.href} className="text-[14px] text-slate-400 hover:text-white transition-colors">{link.label}</Link> : <a href={link.href} className="text-[14px] text-slate-400 hover:text-white transition-colors">{link.label}</a>}
                   </li>
                 ))}
               </ul>

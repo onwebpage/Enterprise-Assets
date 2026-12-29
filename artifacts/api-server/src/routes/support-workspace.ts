@@ -7,6 +7,7 @@ import type { AdminRequest } from "../middlewares/adminAuth";
 const router = Router();
 const statuses = new Set(["open", "in_progress", "waiting_for_customer", "resolved", "closed"]);
 const priorities = new Set(["low", "medium", "high", "urgent"]);
+const storedPriorities = new Set([...priorities, "critical"]);
 const overdueHours = Math.max(1, Number(process.env.SUPPORT_OVERDUE_HOURS) || 48);
 
 async function event(client: PoolClient, id: number, kind: string, body: string, actor: string, details: object = {}) {
@@ -51,7 +52,7 @@ router.get("/tickets", async (req, res) => {
     const params: unknown[] = [];
     if (search) { params.push("%" + search + "%"); conditions.push("(t.subject ILIKE $" + params.length + " OR t.ticket_number ILIKE $" + params.length + " OR t.reporter_email ILIKE $" + params.length + ")"); }
     if (statuses.has(status)) { params.push(status); conditions.push("t.status=$" + params.length); }
-    if (priorities.has(priority)) { params.push(priority); conditions.push("t.priority=$" + params.length); }
+    if (storedPriorities.has(priority)) { params.push(priority); conditions.push("t.priority=$" + params.length); }
     const where = conditions.length ? " WHERE " + conditions.join(" AND ") : "";
     const count = await pool.query("SELECT count(*)::int AS total FROM admin_support_tickets t" + where, params);
     const rows = await pool.query(`SELECT t.*, o.name AS org_name,
@@ -105,7 +106,7 @@ router.post("/tickets", async (req: AdminRequest, res) => {
 router.patch("/tickets/:id", async (req: AdminRequest, res) => {
   const id = Number(req.params.id);
   const { status, priority, assignedTo, resolution } = req.body ?? {};
-  if (!Number.isSafeInteger(id) || id < 1 || !statuses.has(status) || !priorities.has(priority) ||
+  if (!Number.isSafeInteger(id) || id < 1 || !statuses.has(status) || !storedPriorities.has(priority) ||
       !(assignedTo == null || typeof assignedTo === "string") ||
       !(resolution == null || typeof resolution === "string" && resolution.length <= 20000)) {
     res.status(400).json({ error: "Invalid ticket changes" }); return;
@@ -116,7 +117,7 @@ router.patch("/tickets/:id", async (req: AdminRequest, res) => {
     const previous = await client.query("SELECT * FROM admin_support_tickets WHERE id=$1 FOR UPDATE", [id]);
     const old = previous.rows[0];
     if (!old) { await client.query("ROLLBACK"); res.status(404).json({ error: "Ticket not found" }); return; }
-    if (assignedTo) {
+    if (assignedTo && assignedTo !== old.assigned_to) {
       const staff = await client.query("SELECT username FROM super_admins WHERE username=$1 AND is_active=true", [assignedTo]);
       if (!staff.rows.length) { await client.query("ROLLBACK"); res.status(400).json({ error: "Select an active staff member" }); return; }
     }

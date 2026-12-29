@@ -68,7 +68,7 @@ export default function SupportWorkspaceAdmin() {
   }
   function open(t: Ticket) {
     setSelected(t.id); setCreating(false); setMessage(""); setNotice(""); setKind("reply");
-    setEdit({ status: t.status, priority: t.priority === "critical" ? "urgent" : t.priority,
+    setEdit({ status: t.status, priority: t.priority,
       assignedTo: t.assigned_to ?? "", resolution: t.resolution ?? "" });
   }
   async function create() {
@@ -108,7 +108,7 @@ export default function SupportWorkspaceAdmin() {
       <div><Label htmlFor="ticket-status">Status</Label><select id="ticket-status" className={selectClass} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
         <option value="">All statuses</option>{statuses.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div>
       <div><Label htmlFor="ticket-priority">Priority</Label><select id="ticket-priority" className={selectClass} value={priority} onChange={e => { setPriority(e.target.value); setPage(1); }}>
-        <option value="">All priorities</option>{priorities.map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
+        <option value="">All priorities</option>{[...priorities, "critical"].map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
     </div>
     {list.isError ? <p className="text-red-300">Could not load tickets. <button onClick={() => void list.refetch()}>Retry</button></p> :
       list.isLoading ? <p>Loading tickets…</p> : <div className="grid gap-2">
@@ -126,9 +126,9 @@ export default function SupportWorkspaceAdmin() {
         <p className="whitespace-pre-wrap text-sm text-white/75">{ticket.description}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label htmlFor="edit-status">Status</Label><select id="edit-status" className={selectClass} value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value })}>{statuses.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div>
-          <div><Label htmlFor="edit-priority">Priority</Label><select id="edit-priority" className={selectClass} value={edit.priority} onChange={e => setEdit({ ...edit, priority: e.target.value })}>{priorities.map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
+          <div><Label htmlFor="edit-priority">Priority</Label><select id="edit-priority" className={selectClass} value={edit.priority} onChange={e => setEdit({ ...edit, priority: e.target.value })}>{(edit.priority === "critical" ? [...priorities, "critical"] : priorities).map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
           <div><Label htmlFor="edit-assignee">Assigned to</Label><select id="edit-assignee" className={selectClass} value={edit.assignedTo} onChange={e => setEdit({ ...edit, assignedTo: e.target.value })}>
-            <option value="">Unassigned</option>{staff.data?.map(s => <option key={s.username} value={s.username}>{s.display_name || s.username}</option>)}</select></div>
+            <option value="">Unassigned</option>{edit.assignedTo && !staff.data?.some(s => s.username === edit.assignedTo) && <option value={edit.assignedTo}>{edit.assignedTo}</option>}{staff.data?.map(s => <option key={s.username} value={s.username}>{s.display_name || s.username}</option>)}</select></div>
         </div>
         <Label htmlFor="resolution">Resolution</Label><Textarea id="resolution" value={edit.resolution} onChange={e => setEdit({ ...edit, resolution: e.target.value })} />
         <Button disabled={busy} onClick={() => void call("/tickets/" + selected, "PATCH", edit)}>Save changes</Button>

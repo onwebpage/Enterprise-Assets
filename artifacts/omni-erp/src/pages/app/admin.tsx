@@ -1958,7 +1958,7 @@ const TABS = [
   { id: 'analytics',    label: 'Analytics',          icon: BarChart3,         comp: AnalyticsTab },
   { id: 'backups',      label: 'Backups',            icon: Database,          comp: BackupTab },
   { id: 'notifications',label: 'Notifications',     icon: Bell,              comp: NotificationsTab },
-  { id: 'tickets',      label: 'Support Tickets',    icon: HeadphonesIcon,    comp: SupportTicketsTab },
+  { id: 'tickets',      label: 'Support Tickets',    icon: HeadphonesIcon,    comp: SupportWorkspaceAdmin },
   { id: 'health',       label: 'System Health',      icon: Activity,          comp: HealthTab },
   { id: 'legal', label: 'Legal & Policies', icon: FileText, comp: LegalPoliciesAdmin },
   { id: 'settings',     label: 'Global Settings',    icon: Settings,          comp: GlobalSettingsTab },

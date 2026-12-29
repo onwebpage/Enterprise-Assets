@@ -10,6 +10,7 @@ import Home from '@/pages/home';
 import Login from '@/pages/login';
 import Signup from '@/pages/signup';
 import AdminLogin from '@/pages/admin-login';
+import SupportContact from '@/pages/support-contact';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 
 // App pages
@@ -84,6 +85,7 @@ function AppRoutes() {
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
       <Route path="/admin-login" component={AdminLogin} />
+      <Route path="/support" component={SupportContact} />
       <Route path="/legal/privacy-policy"><LegalPage slug="privacy-policy" /></Route>
       <Route path="/legal/terms-conditions"><LegalPage slug="terms-conditions" /></Route>
       <Route path="/legal/refund-cancellation"><LegalPage slug="refund-cancellation" /></Route>

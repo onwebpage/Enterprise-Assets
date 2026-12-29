@@ -70,6 +70,12 @@ try {
   assert.equal(tickets[0].status, "resolved");
   assert.equal(outbox.length, 3);
   assert.deepEqual(events.map(e => e.kind), ["created", "note", "reply", "status", "update"]);
+  // Existing tickets may retain the legacy priority and a former assignee.
+  tickets[0].priority = "critical";
+  tickets[0].assigned_to = "former-agent";
+  await request("/tickets/" + id, "PATCH", { status: "resolved", priority: "critical", assignedTo: "former-agent", resolution: "Corrected invoice" });
+  assert.equal(tickets[0].priority, "critical");
+  assert.equal(tickets[0].assigned_to, "former-agent");
   process.env.RESEND_API_KEY = "fixture";
   process.env.SUPPORT_EMAIL_FROM = "support@example.test";
   const originalFetch = globalThis.fetch;
