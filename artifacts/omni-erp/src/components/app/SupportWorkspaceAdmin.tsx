@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { adminFetch } from "@/contexts/adminAuth";
+import { adminFetch, adminDownload } from "@/contexts/adminAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,12 +12,13 @@ type Ticket = {
   category: string; status: string; priority: string; assigned_to: string | null;
   resolution: string | null; created_at: string; updated_at: string;
   first_response_at?: string | null; resolved_at?: string | null;
+  company_name?: string | null; mobile_number?: string | null; attachment_name?: string | null;
 };
 type Event = { id: string; kind: string; body: string; actor: string; created_at: string; details: Record<string, unknown> };
 type Metrics = { total: number; pending: number; resolved: number; overdue: number; overdueHours: number };
 type Staff = { username: string; display_name: string };
 const statuses = ["open", "in_progress", "waiting_for_customer", "resolved", "closed"];
-const priorities = ["low", "medium", "high", "urgent"];
+const priorities = ["low", "medium", "high", "critical"];
 const label = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const date = (s?: string | null) => s ? new Date(s).toLocaleString() : "—";
 const duration = (start: string, end?: string | null) => {
@@ -45,12 +46,21 @@ export default function SupportWorkspaceAdmin() {
   const metrics = useQuery({ queryKey: ["support-metrics"], queryFn: () => fetchData<Metrics>("/analytics") });
   const staff = useQuery({ queryKey: ["support-staff"], queryFn: () => fetchData<Staff[]>("/staff") });
   const qs = new URLSearchParams({ search, status, priority, page: String(page) }).toString();
-  const list = useQuery({ queryKey: ["support-workspace-list", qs], queryFn: () =>
+  const list = useQuery({ queryKey: ["support-workspace-list", qs], refetchInterval: 5000, queryFn: () =>
     adminFetch<{ data: Ticket[]; total: number }>("/support-workspace/tickets?" + qs) });
   const detail = useQuery({ queryKey: ["support-workspace-detail", selected],
     queryFn: () => fetchData<{ ticket: Ticket; events: Event[] }>("/tickets/" + selected),
     enabled: selected !== null });
   const ticket = detail.data?.ticket;
+  async function downloadAttachment(id: number, name: string) {
+    try {
+      const blob = await adminDownload("/support-workspace/tickets/" + id + "/attachment");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = name; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not download attachment."); }
+  }
   async function refresh() {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["support-metrics"] }),
@@ -108,7 +118,7 @@ export default function SupportWorkspaceAdmin() {
       <div><Label htmlFor="ticket-status">Status</Label><select id="ticket-status" className={selectClass} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
         <option value="">All statuses</option>{statuses.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div>
       <div><Label htmlFor="ticket-priority">Priority</Label><select id="ticket-priority" className={selectClass} value={priority} onChange={e => { setPriority(e.target.value); setPage(1); }}>
-        <option value="">All priorities</option>{[...priorities, "critical"].map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
+        <option value="">All priorities</option>{[...priorities, "urgent"].map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
     </div>
     {list.isError ? <p className="text-red-300">Could not load tickets. <button onClick={() => void list.refetch()}>Retry</button></p> :
       list.isLoading ? <p>Loading tickets…</p> : <div className="grid gap-2">
@@ -123,10 +133,17 @@ export default function SupportWorkspaceAdmin() {
     {selected !== null && <section className="space-y-4 rounded-xl border border-white/10 p-4">
       {detail.isLoading ? <p>Loading conversation…</p> : detail.isError ? <p className="text-red-300">Could not load conversation.</p> : ticket && edit && <>
         <div><h3 className="text-lg font-semibold">{ticket.subject}</h3><p className="break-words text-xs text-white/55">{ticket.ticket_number} · {ticket.reporter_email} · {ticket.category}</p></div>
+        <div className="grid gap-2 text-sm text-white/75 sm:grid-cols-2">
+          <p>Customer: {ticket.reporter_name || "—"}</p><p>Company: {ticket.company_name || ticket.org_name || "—"}</p>
+          <p>Mobile: {ticket.mobile_number || "—"}</p>
+        </div>
+        {ticket.attachment_name && <Button variant="outline" onClick={() => void downloadAttachment(ticket.id, ticket.attachment_name!)}>
+          Download attachment · {ticket.attachment_name}
+        </Button>}
         <p className="whitespace-pre-wrap text-sm text-white/75">{ticket.description}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label htmlFor="edit-status">Status</Label><select id="edit-status" className={selectClass} value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value })}>{statuses.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div>
-          <div><Label htmlFor="edit-priority">Priority</Label><select id="edit-priority" className={selectClass} value={edit.priority} onChange={e => setEdit({ ...edit, priority: e.target.value })}>{(edit.priority === "critical" ? [...priorities, "critical"] : priorities).map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
+          <div><Label htmlFor="edit-priority">Priority</Label><select id="edit-priority" className={selectClass} value={edit.priority} onChange={e => setEdit({ ...edit, priority: e.target.value })}>{(edit.priority === "urgent" ? [...priorities, "urgent"] : priorities).map(p => <option key={p} value={p}>{label(p)}</option>)}</select></div>
           <div><Label htmlFor="edit-assignee">Assigned to</Label><select id="edit-assignee" className={selectClass} value={edit.assignedTo} onChange={e => setEdit({ ...edit, assignedTo: e.target.value })}>
             <option value="">Unassigned</option>{edit.assignedTo && !staff.data?.some(s => s.username === edit.assignedTo) && <option value={edit.assignedTo}>{edit.assignedTo}</option>}{staff.data?.map(s => <option key={s.username} value={s.username}>{s.display_name || s.username}</option>)}</select></div>
         </div>

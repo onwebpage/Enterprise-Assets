@@ -4,7 +4,7 @@ import express from "express";
 // This test replaces database and mail operations before importing the workspace.
 process.env.SUPABASE_DATABASE_URL = "postgresql://fixture:fixture@localhost:5432/fixture";
 const { pool } = await import("@workspace/db");
-const tickets: any[] = [], events: any[] = [], outbox: any[] = [];
+const tickets: any[] = [], events: any[] = [], outbox: any[] = [], submissions: any[] = [];
 let nextId = 1;
 const now = () => new Date().toISOString();
 async function query(sql: string, values: any[] = []) {
@@ -20,6 +20,17 @@ async function query(sql: string, values: any[] = []) {
     events.push({ ticket_id: values[0], kind: values[1], body: values[2], actor: values[3],
       details: JSON.parse(values[4]), created_at: now() }); return { rows: [] };
   }
+  if (q.startsWith("INSERT INTO support_ticket_submission_details")) {
+    submissions.push({ ticket_id: values[0], company_name: values[1], mobile_number: values[2],
+      attachment_name: values[3], attachment_type: values[4], attachment_data: values[5] }); return { rows: [] };
+  }
+  if (q.startsWith("SELECT t.*,o.name AS org_name,d.company_name")) {
+    const t = tickets.find(t => t.id === values[0]);
+    const d = submissions.find(d => d.ticket_id === values[0]);
+    return { rows: t ? [{ ...t, ...d }] : [] };
+  }
+  if (q.startsWith("SELECT * FROM support_workspace_events")) return { rows: events.filter(e => e.ticket_id === values[0]) };
+  if (q.startsWith("SELECT attachment_name,attachment_data")) return { rows: submissions.filter(d => d.ticket_id === values[0]) };
   if (q.startsWith("INSERT INTO support_email_outbox")) {
     outbox.push({ id: outbox.length + 1, ticket_id: values[0], recipient: values[1], subject: values[2],
       body: values[3], state: "pending" }); return { rows: [] };
@@ -40,9 +51,10 @@ async function query(sql: string, values: any[] = []) {
 }
 const client = { query, release() {} };
 Object.assign(pool, { query, connect: async () => client });
-const { default: router } = await import("../src/routes/support-workspace");
+const { default: router, publicSupportRouter } = await import("../src/routes/support-workspace");
 const app = express();
 app.use(express.json());
+app.use("/support", publicSupportRouter);
 // Supply the actor metadata normally provided by the existing admin panel.
 app.use((req, _res, next) => { (req as any).admin = { username: "agent" }; next(); });
 app.use(router);
@@ -76,6 +88,23 @@ try {
   await request("/tickets/" + id, "PATCH", { status: "resolved", priority: "critical", assignedTo: "former-agent", resolution: "Corrected invoice" });
   assert.equal(tickets[0].priority, "critical");
   assert.equal(tickets[0].assigned_to, "former-agent");
+  const submitted = await request("/support/tickets", "POST", {
+    customerName: "Test Customer", companyName: "Example Company", email: "customer@example.test",
+    mobile: "+91 9876543210", category: "technical", subject: "Report issue", description: "Report did not load",
+    priority: "critical", attachment: { name: "screenshot.png", type: "image/png", base64: Buffer.from("test attachment").toString("base64") },
+  });
+  const publicTicket = tickets.find(t => t.ticket_number === submitted.ticketNumber);
+  assert(publicTicket);
+  const detail = await (await fetch(base + "/tickets/" + publicTicket.id)).json() as any;
+  assert.equal(detail.data.ticket.company_name, "Example Company");
+  assert.equal(detail.data.ticket.mobile_number, "+91 9876543210");
+  assert.equal(detail.data.ticket.attachment_name, "screenshot.png");
+  const attachment = await fetch(base + "/tickets/" + publicTicket.id + "/attachment");
+  assert.equal(await attachment.text(), "test attachment");
+  await request("/tickets/" + publicTicket.id + "/messages", "POST", { kind: "reply", body: "We fixed the report." });
+  await request("/tickets/" + publicTicket.id, "PATCH", { status: "resolved", priority: "critical", assignedTo: "agent", resolution: "Fixed" });
+  assert.equal(publicTicket.status, "resolved");
+  assert.equal(outbox.length, 6);
   process.env.RESEND_API_KEY = "fixture";
   process.env.SUPPORT_EMAIL_FROM = "support@example.test";
   const originalFetch = globalThis.fetch;
@@ -84,7 +113,7 @@ try {
   try {
     const { deliverSupportEmails } = await import("../src/lib/support-email");
     await deliverSupportEmails();
-    assert.equal(sent, 3);
+    assert.equal(sent, 6);
     assert(outbox.every(m => m.state === "delivered"));
   } finally { globalThis.fetch = originalFetch; }
   console.log("Support workspace fixture workflow passed.");

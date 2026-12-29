@@ -31,7 +31,7 @@ const developerItems = [
   { icon: Puzzle, label: "Integrations", desc: "500+ connectors" },
   { icon: BookOpen, label: "Documentation", desc: "Guides & tutorials" },
   { icon: Shield, label: "Security", desc: "Auth, RBAC & compliance" },
-  { icon: LifeBuoy, label: "Support Portal", desc: "Enterprise SLAs" },
+  { icon: LifeBuoy, label: "Create Support Ticket", desc: "Contact the support team" },
 ];
 
 const simpleLinks = [
@@ -141,8 +141,8 @@ function NavDropdownMenu({
               return (
                 <a
                   key={item.label}
-                  href="#"
-                  onClick={(e) => { e.preventDefault(); setOpen(false); }}
+                  href={item.label === "Create Support Ticket" ? "/support" : "#"}
+                  onClick={(e) => { if (item.label !== "Create Support Ticket") e.preventDefault(); setOpen(false); }}
                   className="flex items-start gap-3 px-3 py-2.5 rounded-lg hover:bg-white/[0.05] transition-colors group"
                 >
                   <div className="mt-0.5 w-7 h-7 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition-colors">
@@ -319,8 +319,8 @@ export function Navbar() {
                     return (
                       <a
                         key={item.label}
-                        href="#"
-                        onClick={(e) => { e.preventDefault(); setMobileOpen(false); }}
+                        href={item.label === "Create Support Ticket" ? "/support" : "#"}
+                        onClick={(e) => { if (item.label !== "Create Support Ticket") e.preventDefault(); setMobileOpen(false); }}
                         className="flex items-center gap-3 px-2 py-2.5 rounded-lg hover:bg-white/[0.04] transition-colors"
                       >
                         <Icon className="w-4 h-4 text-primary flex-shrink-0" />

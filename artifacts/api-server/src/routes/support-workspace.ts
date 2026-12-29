@@ -5,9 +5,10 @@ type PoolClient = { query: (text: string, values?: unknown[]) => Promise<unknown
 import type { AdminRequest } from "../middlewares/adminAuth";
 
 const router = Router();
+export const publicSupportRouter = Router();
 const statuses = new Set(["open", "in_progress", "waiting_for_customer", "resolved", "closed"]);
-const priorities = new Set(["low", "medium", "high", "urgent"]);
-const storedPriorities = new Set([...priorities, "critical"]);
+const priorities = new Set(["low", "medium", "high", "critical"]);
+const storedPriorities = new Set([...priorities, "urgent"]);
 const overdueHours = Math.max(1, Number(process.env.SUPPORT_OVERDUE_HOURS) || 48);
 
 async function event(client: PoolClient, id: number, kind: string, body: string, actor: string, details: object = {}) {
@@ -20,6 +21,71 @@ async function email(client: PoolClient, ticket: { id: number; ticket_number: st
     [ticket.id, ticket.reporter_email, "[" + ticket.ticket_number + "] " + ticket.subject,
       message + "\n\nTicket: " + ticket.ticket_number + "\nZorvanI ERP Support"]);
 }
+
+type TicketAttachment = { name: string; type: string; data: Buffer };
+type TicketSubmission = {
+  subject: string; description: string; reporterName: string | null; reporterEmail: string;
+  category: string; priority: string; actor: string;
+  details?: { company: string; mobile: string; attachment?: TicketAttachment };
+};
+
+async function createTicket(input: TicketSubmission) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const number = "TKT-" + randomUUID().toUpperCase();
+    const result = await client.query(`INSERT INTO admin_support_tickets(ticket_number,subject,description,reporter_name,reporter_email,category,priority)
+      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [number, input.subject, input.description, input.reporterName, input.reporterEmail, input.category, input.priority]);
+    const ticket = result.rows[0];
+    if (input.details) {
+      const file = input.details.attachment;
+      await client.query(`INSERT INTO support_ticket_submission_details(ticket_id,company_name,mobile_number,attachment_name,attachment_type,attachment_data)
+        VALUES ($1,$2,$3,$4,$5,$6)`, [ticket.id, input.details.company, input.details.mobile, file?.name ?? null,
+          file?.type ?? null, file?.data ?? null]);
+    }
+    await event(client, ticket.id, "created", input.description, input.actor);
+    await email(client, ticket, "Your support ticket has been created.");
+    await client.query("COMMIT");
+    return ticket;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally { client.release(); }
+}
+
+// Public intake creates a new ticket without associating an unverified company with an existing tenant.
+publicSupportRouter.post("/tickets", async (req, res) => {
+  const body = req.body ?? {};
+  const text = (value: unknown, max: number): string | null =>
+    typeof value === "string" && value.trim().length > 0 && value.trim().length <= max ? value.trim() : null;
+  const name = text(body.customerName, 200), company = text(body.companyName, 200);
+  const address = text(body.email, 254), mobile = text(body.mobile, 40);
+  const subject = text(body.subject, 200), description = text(body.description, 20000);
+  const category = text(body.category, 30), priority = text(body.priority, 20);
+  if (!name || !company || !address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || !mobile ||
+      mobile.replace(/\D/g, "").length < 7 || !subject || !description ||
+      !category || !["general", "billing", "technical", "feature"].includes(category) || !priority || !priorities.has(priority)) {
+    res.status(400).json({ error: "Complete all required fields with a valid email, mobile number, category and priority." }); return;
+  }
+  let attachment: TicketAttachment | undefined;
+  if (body.attachment != null) {
+    const file = body.attachment;
+    const fileName = text(file.name, 200);
+    const encoded = typeof file.base64 === "string" ? file.base64 : "";
+    if (!fileName || !encoded || encoded.length > 6990508 || encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
+      res.status(400).json({ error: "Choose a file up to 5 MB." }); return;
+    }
+    const data = Buffer.from(encoded, "base64");
+    if (!data.length || data.length > 5 * 1024 * 1024) { res.status(400).json({ error: "Choose a file up to 5 MB." }); return; }
+    attachment = { name: fileName, type: text(file.type, 100) ?? "application/octet-stream", data };
+  }
+  try {
+    const ticket = await createTicket({ subject, description, reporterName: name, reporterEmail: address,
+      category, priority, actor: "Customer", details: { company, mobile, attachment } });
+    res.status(201).json({ ticketNumber: ticket.ticket_number });
+  } catch { res.status(503).json({ error: "Could not submit your ticket. Please try again." }); }
+});
 
 router.get("/staff", async (_req, res) => {
   try {
@@ -69,11 +135,25 @@ router.get("/tickets/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Invalid ticket" }); return; }
-    const ticket = await pool.query("SELECT t.*,o.name AS org_name FROM admin_support_tickets t LEFT JOIN organizations o ON o.id=t.org_id WHERE t.id=$1", [id]);
+    const ticket = await pool.query(`SELECT t.*,o.name AS org_name,d.company_name,d.mobile_number,d.attachment_name
+      FROM admin_support_tickets t LEFT JOIN organizations o ON o.id=t.org_id
+      LEFT JOIN support_ticket_submission_details d ON d.ticket_id=t.id WHERE t.id=$1`, [id]);
     if (!ticket.rows.length) { res.status(404).json({ error: "Ticket not found" }); return; }
     const events = await pool.query("SELECT * FROM support_workspace_events WHERE ticket_id=$1 ORDER BY created_at,id", [id]);
     res.json({ data: { ticket: ticket.rows[0], events: events.rows } });
   } catch { res.status(503).json({ error: "Could not load ticket history" }); }
+});
+
+router.get("/tickets/:id/attachment", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Invalid ticket" }); return; }
+  try {
+    const result = await pool.query("SELECT attachment_name,attachment_data FROM support_ticket_submission_details WHERE ticket_id=$1", [id]);
+    const file = result.rows[0];
+    if (!file?.attachment_data) { res.status(404).json({ error: "Attachment not found" }); return; }
+    res.attachment(file.attachment_name || "attachment");
+    res.type("application/octet-stream").send(file.attachment_data);
+  } catch { res.status(503).json({ error: "Could not load attachment" }); }
 });
 
 router.post("/tickets", async (req: AdminRequest, res) => {
@@ -84,23 +164,14 @@ router.post("/tickets", async (req: AdminRequest, res) => {
       !priorities.has(priority) || typeof category !== "string" || !category.trim() || category.length > 100) {
     res.status(400).json({ error: "Provide a subject, description, email, category and valid priority" }); return;
   }
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-    const number = "TKT-" + randomUUID().toUpperCase();
-    const result = await client.query(`INSERT INTO admin_support_tickets(ticket_number,subject,description,reporter_name,reporter_email,category,priority)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [number, subject.trim(), description.trim(), typeof reporterName === "string" ? reporterName.slice(0, 200) : null,
-        reporterEmail.trim(), category.trim(), priority]);
-    const ticket = result.rows[0];
-    await event(client, ticket.id, "created", description.trim(), req.admin!.username);
-    await email(client, ticket, "Your support ticket has been created.");
-    await client.query("COMMIT");
+    const ticket = await createTicket({ subject: subject.trim(), description: description.trim(),
+      reporterName: typeof reporterName === "string" ? reporterName.slice(0, 200) : null,
+      reporterEmail: reporterEmail.trim(), category: category.trim(), priority, actor: req.admin!.username });
     res.status(201).json({ data: ticket });
   } catch {
-    await client.query("ROLLBACK").catch(() => undefined);
     res.status(503).json({ error: "Could not create ticket" });
-  } finally { client.release(); }
+  }
 });
 
 router.patch("/tickets/:id", async (req: AdminRequest, res) => {

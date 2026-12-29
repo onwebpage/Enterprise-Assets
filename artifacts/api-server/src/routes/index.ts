@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import legalRouter from "./legal";
 import adminAuthRouter from "./adminAuth";
 import adminRouter from "./admin";
+import { publicSupportRouter } from "./support-workspace";
 import authRouter from "./auth";
 import usersRouter from "./users";
 import rolesRouter from "./roles";
@@ -62,6 +63,7 @@ import { requireFeature } from "../middlewares/requireFeature";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use("/support", publicSupportRouter);
 router.use("/legal", legalRouter);
 router.use("/auth", authRouter);
 router.use("/users", usersRouter);

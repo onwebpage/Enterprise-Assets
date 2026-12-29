@@ -18,6 +18,11 @@ export async function ensureSupportWorkspaceSchema() {
     );
     CREATE INDEX IF NOT EXISTS support_workspace_events_ticket_idx
       ON support_workspace_events(ticket_id, created_at, id);
+    CREATE TABLE IF NOT EXISTS support_ticket_submission_details (
+      ticket_id INTEGER PRIMARY KEY REFERENCES admin_support_tickets(id),
+      company_name TEXT NOT NULL, mobile_number TEXT NOT NULL,
+      attachment_name TEXT, attachment_type TEXT, attachment_data BYTEA
+    );
     CREATE TABLE IF NOT EXISTS support_email_outbox (
       id BIGSERIAL PRIMARY KEY, ticket_id INTEGER NOT NULL REFERENCES admin_support_tickets(id),
       recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
